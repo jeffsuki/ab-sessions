@@ -119,11 +119,13 @@ export default function App() {
   const links = nav.map(([k, path, label, icon]) => <a key={k} className={top === k ? "on" : ""} onClick={() => go(path)}>{icon}{label}</a>);
   return (
     <div className="shell">
-      <aside className="side">
-        <div className="side-logo"><img src={logo} alt="Above & Beyond" /></div>
-        <nav>{links}</nav>
-        <div className="side-user"><b>{me.full_name}</b>{me.role}<br /><a onClick={() => supabase.auth.signOut()}>Keluar</a></div>
-      </aside>
+      <header className="topbar">
+        <div className="topbar-in">
+          <a className="brand" onClick={() => go("/clients")}><img src={logo} alt="Above & Beyond" /></a>
+          <nav className="topnav" aria-label="Menu utama">{links}</nav>
+          <div className="topuser"><span><b>{me.full_name}</b>{me.role}</span><button className="btn sm" onClick={() => supabase.auth.signOut()}>Keluar</button></div>
+        </div>
+      </header>
       <main className="main">
         <div className="page">
           {top === "clients" && !parts[1] && <Clients me={me} />}

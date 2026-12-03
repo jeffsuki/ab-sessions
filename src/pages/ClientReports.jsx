@@ -29,8 +29,8 @@ export default function ClientReports({ ctx }) {
           <thead><tr><th>Laporan</th><th>Status</th><th>Periode</th><th>Dibuat oleh</th><th>Diperbarui</th><th /></tr></thead>
           <tbody>{state.data.rows.map(r => (
             <tr key={r.id}><td><b>{r.title}</b></td>
-              <td>{r.status === "published" ? <Pill color="#276749" bg="#C6F6D5">Published</Pill> : <Pill color="#718096" bg="#EDF2F7">Draft</Pill>}
-                {r.unsent && <> <Pill color="#B7600A" bg="#FEF0DC">Belum terkirim</Pill></>}</td>
+              <td>{r.status === "published" ? <Pill color="#3F7613" bg="#EDF7DF">Published</Pill> : <Pill color="#55657A" bg="#EAEFF5">Draft</Pill>}
+                {r.unsent && <> <Pill color="#A2540A" bg="#FDEBD8">Belum terkirim</Pill></>}</td>
               <td>{fmtDate(r.date_from)} – {fmtDate(r.date_to)}</td><td>{staff[r.created_by] || "-"}</td><td>{fmtDate(r.updated_at)}</td>
               <td style={{ textAlign: "right", whiteSpace: "nowrap" }}><button className="btn sm" onClick={() => go(`/report/${clientId}/${r.id}`)}>Buka</button>{" "}
                 <button className="btn sm danger" onClick={() => remove(r)}>Hapus</button></td></tr>))}</tbody>

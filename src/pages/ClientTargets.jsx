@@ -120,7 +120,7 @@ function TargetDetail({ target, ctx }) {
             <thead><tr><th>Tanggal</th><th>Hasil</th><th>Goal</th><th>Dicatat oleh</th><th>Komentar</th></tr></thead>
             <tbody>{[...entries].reverse().map(e => (
               <tr key={e.id}><td>{fmtDate(e.date)}</td><td>{metric(target, e.data).display}</td>
-                <td>{e.success ? <Pill color="#276749" bg="#C6F6D5">Tercapai</Pill> : <Pill color="#9B2C2C" bg="#FED7D7">Belum</Pill>}</td>
+                <td>{e.success ? <Pill color="#3F7613" bg="#EDF7DF">Tercapai</Pill> : <Pill color="#A2540A" bg="#FDEBD8">Belum</Pill>}</td>
                 <td>{staff[e.staff_id] || "-"}</td><td className="muted">{e.comment || "-"}</td></tr>
             ))}</tbody></table> : <div className="muted">Belum ada sesi yang mencatat target ini.</div>}
         </div>

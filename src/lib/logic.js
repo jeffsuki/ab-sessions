@@ -14,11 +14,11 @@ export const METHODS = {
 };
 
 export const STATUSES = {
-  pending: { label: "Pending", color: "#718096", bg: "#EDF2F7" },
-  in_acquisition: { label: "In acquisition", color: "#975A16", bg: "#FEFCBF" },
-  paused: { label: "Paused", color: "#2C5282", bg: "#BEE3F8" },
-  mastered: { label: "Mastered", color: "#276749", bg: "#C6F6D5" },
-  discontinued: { label: "Discontinued", color: "#9B2C2C", bg: "#FED7D7" },
+  pending: { label: "Pending", color: "#55657A", bg: "#EAEFF5" },
+  in_acquisition: { label: "In acquisition", color: "#1B5E97", bg: "#E6F1FA" },
+  paused: { label: "Paused", color: "#A2540A", bg: "#FDEBD8" },
+  mastered: { label: "Mastered", color: "#3F7613", bg: "#EDF7DF" },
+  discontinued: { label: "Discontinued", color: "#9B2C2C", bg: "#FDECEC" },
 };
 export const STATUS_ORDER = ["in_acquisition", "pending", "paused", "mastered", "discontinued"];
 

@@ -99,7 +99,7 @@ function Sessions({ ctx }) {
           <thead><tr><th>Tanggal</th><th>Status</th><th>Durasi</th><th>Terapis</th><th>Catatan</th><th /></tr></thead>
           <tbody>{rows.map(s => (
             <tr key={s.id}><td>{fmtDate(s.session_date)}</td>
-              <td>{s.status === "completed" ? <Pill color="#276749" bg="#C6F6D5">Selesai</Pill> : <Pill color="#975A16" bg="#FEFCBF">Berlangsung</Pill>}</td>
+              <td>{s.status === "completed" ? <Pill color="#3F7613" bg="#EDF7DF">Selesai</Pill> : <Pill color="#1B5E97" bg="#E6F1FA">Berlangsung</Pill>}</td>
               <td>{duration(s)}</td><td>{staff[s.staff_id] || "-"}</td><td className="muted">{s.note || "-"}</td>
               <td style={{ textAlign: "right", whiteSpace: "nowrap" }}><button className="btn sm" onClick={() => go(`/session/${s.id}`)}>{s.status === "completed" ? "Lihat" : "Lanjutkan"}</button>{" "}
                 {ctx.me.role !== "therapist" && <button className="btn sm danger" onClick={() => remove(s)}>Hapus</button>}</td></tr>))}</tbody>
@@ -150,10 +150,10 @@ function Overview({ ctx }) {
             </div>
           )}
           <div className="stats">
-            <div className="stat sky"><b>{running.length}</b>Program berjalan</div>
-            <div className="stat leaf"><b>{mastered.length}</b>Sudah mastered</div>
-            <div className="stat sun"><b>{targets.filter(t => t.status === "pending").length}</b>Menunggu giliran</div>
-            <div className="stat peach"><b>{due.length}</b>Maintenance jatuh tempo</div>
+            <div className="stat"><b>{running.length}</b>Program berjalan</div>
+            <div className="stat s-ok"><b>{mastered.length}</b>Sudah mastered</div>
+            <div className="stat s-wait"><b>{targets.filter(t => t.status === "pending").length}</b>Menunggu giliran</div>
+            <div className="stat s-due"><b>{due.length}</b>Maintenance jatuh tempo</div>
           </div>
           <div className="card">
             <h2>Program berjalan</h2>
