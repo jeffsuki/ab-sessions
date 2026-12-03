@@ -179,9 +179,22 @@ try:
         page.goto("http://localhost:5199/#/clients")
         expect(page.locator(".person", has_text="Klien Uji")).to_contain_text("7 program berjalan")
         page.screenshot(path=f"{shots}/clients.png")
-        for path, text in [("/repo/curricula", "Curricula"), ("/repo/databank", "Target databank"), ("/repo/prompts", "Prompting"), ("/repo/behaviors", "Problem behavior codes"), ("/team", "Staf & akses")]:
+        for path, text in [("/repo/curricula", "Curricula"), ("/repo/prompts", "Prompting"), ("/repo/behaviors", "Problem behavior codes"), ("/team", "Staf & akses")]:
             page.goto(f"http://localhost:5199/#{path}")
             expect(page.get_by_role("heading", name=text)).to_be_visible()
+
+        # Pustaka > Databank: one tab per curriculum on the left
+        page.goto("http://localhost:5199/#/repo/databank")
+        expect(page.locator(".lib-tabs a.on")).to_contain_text("Manding")
+        expect(page.locator(".lib-main")).to_contain_text("Mand for help")
+        page.locator(".lib-tabs a", has_text="Tacting").click()
+        expect(page.locator(".lib-main h2")).to_contain_text("Tacting (1)")
+        expect(page.locator(".lib-main")).to_contain_text("Tact color: red")
+        expect(page.locator(".lib-main")).not_to_contain_text("Mand for help")
+        page.get_by_placeholder("Cari di semua curriculum").fill("mand")
+        expect(page.locator(".lib-main h2")).to_contain_text("Hasil pencarian (2)")
+        page.get_by_placeholder("Cari di semua curriculum").fill("")
+        page.screenshot(path=f"{shots}/library.png")
 
         # phone width: session screen still usable
         page.set_viewport_size({"width": 390, "height": 800})
@@ -223,7 +236,7 @@ try:
                 page.wait_for_timeout(250)
                 over = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
                 assert over <= 0, f"{name} at {label} ({w}px) scrolls sideways by {over}px"
-                if name in ("overview", "session", "clients", "sessions"): page.screenshot(path=f"{shots}/{label}-{name}.png")
+                if name in ("overview", "session", "clients", "sessions", "databank"): page.screenshot(path=f"{shots}/{label}-{name}.png")
             # the databank picker inside a modal
             page.goto(f"http://localhost:5199/#/clients/{cid}/program")
             page.get_by_role("button", name="Ambil dari databank").click()

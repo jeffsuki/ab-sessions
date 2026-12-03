@@ -54,7 +54,8 @@ function Lookup({ table, title, intro, fields, order }) {
   );
 }
 
-function Databank() {
+// Databank: one tab per curriculum down the left, that curriculum's targets on the right.
+function Databank({ sub }) {
   const state = useLoad(async () => {
     const [targets, curricula, prompts] = await Promise.all([
       run(supabase.from("databank_targets").select("*").order("title")),
@@ -65,56 +66,69 @@ function Databank() {
   }, []);
   const [edit, setEdit] = useState(null);
   const [q, setQ] = useState("");
-  const [curId, setCurId] = useState("");
   const { error, act } = useAction();
   return (
-    <div className="card">
-      <div className="row spread"><h2>Target databank</h2><button className="btn primary sm" onClick={() => setEdit({})}>+ Target baru</button></div>
-      <p className="small muted">Template target yang bisa dipakai ulang untuk klien mana pun. Menambahkannya ke klien membuat salinan; mengubah template tidak mengubah target klien.</p>
+    <>
       {error && <div className="err">{error}</div>}
       <Loader state={state}>{d => {
-        const cur = Object.fromEntries(d.curricula.map(c => [c.id, c]));
-        const rows = d.targets.filter(t => (!curId || t.curriculum_id === curId) && `${t.title} ${t.simplified_description || ""}`.toLowerCase().includes(q.toLowerCase()));
-        return (<>
-          <div className="row" style={{ marginBottom: 10 }}>
-            <select className="input" aria-label="Curriculum" style={{ margin: 0, width: "auto", maxWidth: "100%" }} value={curId} onChange={e => setCurId(e.target.value)}>
-              <option value="">Semua curriculum ({d.targets.length})</option>
-              {d.curricula.map(c => <option key={c.id} value={c.id}>{c.name} ({d.targets.filter(t => t.curriculum_id === c.id).length})</option>)}</select>
-            <input className="input grow" style={{ margin: 0 }} placeholder="Cari judul atau deskripsi" value={q} onChange={e => setQ(e.target.value)} />
-            <span className="small muted">{rows.length} target</span>
-          </div>
-          {rows.length ? Object.entries(rows.reduce((g, t) => { const k = `${cur[t.curriculum_id]?.name || "Tanpa curriculum"}|${t.subcategory || "Lainnya"}`; (g[k] ||= []).push(t); return g; }, {}))
-            .sort(([a], [b]) => a.localeCompare(b)).map(([k, items]) => (
-            <div key={k}>
-              <div className="bank-h"><span>{k.replace("|", ", ")}</span><span className="small muted">{items.length}</span></div>
-              <table className="t"><tbody>{items.map(t => (
-                <tr key={t.id}>
-                  <td><b>{t.title}</b><div className="small muted">{t.simplified_description || t.clinical_description}</div></td>
-                  <td style={{ whiteSpace: "nowrap" }}>{METHODS[t.method]}</td>
-                  <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                    <button className="btn sm" onClick={() => setEdit(t)}>Ubah</button>{" "}
-                    <button className="btn sm danger" onClick={() => { if (window.confirm(`Hapus "${t.title}"?`)) act(async () => { await run(supabase.from("databank_targets").delete().eq("id", t.id)); await state.reload(); }); }}>Hapus</button>
-                  </td>
-                </tr>))}</tbody></table>
-            </div>)) : <div className="muted">Databank masih kosong.</div>}
-          {edit && <TargetEditor mode="template" initial={edit.id ? edit : null} curricula={d.curricula} prompts={d.prompts}
-            onClose={() => setEdit(null)} onSaved={() => { setEdit(null); state.reload(); }} />}
-        </>);
+        const cats = d.curricula.map(c => ({ ...c, n: d.targets.filter(t => t.curriculum_id === c.id).length }));
+        const loose = d.targets.filter(t => !t.curriculum_id).length;
+        if (loose) cats.push({ id: "none", name: "Tanpa curriculum", color: "#C3CCD8", n: loose });
+        const active = cats.find(c => c.id === sub) || cats.find(c => c.n) || cats[0];
+        const name = Object.fromEntries(cats.map(c => [c.id, c.name]));
+        const text = q.trim().toLowerCase();
+        const rows = text
+          ? d.targets.filter(t => `${t.title} ${t.simplified_description || ""} ${t.subcategory || ""}`.toLowerCase().includes(text))
+          : d.targets.filter(t => (t.curriculum_id || "none") === active?.id);
+        const groups = {};
+        rows.forEach(t => { const k = (text ? `${name[t.curriculum_id || "none"] || "Lainnya"}, ` : "") + (t.subcategory || "Lainnya"); (groups[k] ||= []).push(t); });
+        return (
+          <div className="lib">
+            <nav className="lib-nav" aria-label="Curriculum">
+              <input className="input" style={{ margin: "0 0 8px" }} placeholder="Cari di semua curriculum" value={q} onChange={e => setQ(e.target.value)} />
+              <div className="lib-tabs">{cats.map(c => (
+                <a key={c.id} className={!text && active?.id === c.id ? "on" : ""} onClick={() => { setQ(""); go(`/repo/databank/${c.id}`); }}>
+                  <span className="cdot" style={{ background: c.color }} /><span className="grow">{c.name}</span><span className="small muted">{c.n}</span></a>))}</div>
+            </nav>
+            <div className="card lib-main">
+              <div className="row spread" style={{ marginBottom: 6 }}>
+                <h2 style={{ margin: 0 }}>{text ? `Hasil pencarian (${rows.length})` : <><span className="cdot" style={{ background: active?.color, display: "inline-block", marginRight: 8 }} />{active?.name} ({rows.length})</>}</h2>
+                <button className="btn primary sm" onClick={() => setEdit({ curriculum_id: active && active.id !== "none" ? active.id : "" })}>Tambah target</button>
+              </div>
+              <p className="small muted" style={{ marginTop: 0 }}>Template yang bisa dipakai untuk klien mana pun. Menambahkannya ke klien membuat salinan, jadi mengubah template tidak mengubah target klien.</p>
+              {Object.entries(groups).sort(([x], [y]) => x.localeCompare(y)).map(([k, items]) => (
+                <div key={k}>
+                  <div className="bank-h"><span>{k}</span><span className="small muted">{items.length}</span></div>
+                  <table className="t"><tbody>{items.map(t => (
+                    <tr key={t.id}>
+                      <td><b>{t.title}</b><div className="small muted">{t.simplified_description || t.clinical_description}</div></td>
+                      <td style={{ whiteSpace: "nowrap" }}>{METHODS[t.method]}</td>
+                      <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                        <button className="btn sm" onClick={() => setEdit(t)}>Ubah</button>{" "}
+                        <button className="btn sm danger" onClick={() => { if (window.confirm(`Hapus "${t.title}"?`)) act(async () => { await run(supabase.from("databank_targets").delete().eq("id", t.id)); await state.reload(); }); }}>Hapus</button>
+                      </td>
+                    </tr>))}</tbody></table>
+                </div>))}
+              {!rows.length && <div className="muted">{text ? "Tidak ada target yang cocok." : "Belum ada target di curriculum ini. Pilih Tambah target untuk membuat yang pertama."}</div>}
+            </div>
+            {edit && <TargetEditor mode="template" initial={edit.id || edit.curriculum_id ? edit : null} curricula={d.curricula} prompts={d.prompts}
+              onClose={() => setEdit(null)} onSaved={() => { setEdit(null); state.reload(); }} />}
+          </div>);
       }}</Loader>
-    </div>
+    </>
   );
 }
 
 const TABS = { curricula: "Curricula", databank: "Databank", prompts: "Prompting", behaviors: "Problem behaviors" };
 
-export default function Repository({ tab }) {
+export default function Repository({ tab, sub }) {
   return (
     <>
       <h1 style={{ marginBottom: 14 }}>Pustaka klinis</h1>
       <div className="tabs">{Object.entries(TABS).map(([k, v]) => <a key={k} className={tab === k ? "on" : ""} onClick={() => go(`/repo/${k}`)}>{v}</a>)}</div>
       {tab === "curricula" && <Lookup table="curricula" title="Curricula" order="name" intro="Kelompok untuk mengklasifikasi target."
         fields={[{ key: "name", label: "Nama", required: true }, { key: "color", label: "Warna", type: "color", default: "#1E75BC" }, { key: "description", label: "Deskripsi" }]} />}
-      {tab === "databank" && <Databank />}
+      {tab === "databank" && <Databank sub={sub} />}
       {tab === "prompts" && <Lookup table="prompts" title="Prompting" order="sort_order" intro="Pilihan prompt bawaan saat membuat target Prompting. Target yang sudah ada menyimpan salinannya sendiri, jadi perubahan di sini hanya berlaku untuk target baru."
         fields={[{ key: "code", label: "Kode", required: true }, { key: "name", label: "Nama", required: true }, { key: "color", label: "Warna", type: "color", default: "#718096" },
           { key: "kind", label: "Jenis", options: ["prompt", "incorrect", "independent"], default: "prompt" }, { key: "sort_order", label: "Urutan", type: "number", default: 0 }]} />}

@@ -130,7 +130,7 @@ export default function App() {
         <div className="page">
           {top === "clients" && !parts[1] && <Clients me={me} />}
           {top === "clients" && parts[1] && <ClientDetail clientId={parts[1]} tab={parts[2] || "overview"} sub={parts[3]} me={me} />}
-          {top === "repo" && <Repository tab={parts[1] || "curricula"} />}
+          {top === "repo" && <Repository tab={parts[1] || "curricula"} sub={parts[2]} />}
           {top === "team" && <Team me={me} />}
         </div>
       </main>
