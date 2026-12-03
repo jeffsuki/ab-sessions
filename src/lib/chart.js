@@ -1,0 +1,86 @@
+// Dependency-free line chart rendered to an SVG string, so the same drawing is
+// used on screen and (rasterised to PNG) inside the Word report.
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+// series: [{ name, color, points: [{ x, y }] }]  x = category label (date)
+// phaseLines: [{ x, label }]   goal: number | null
+export function chartSvg({ series, phaseLines = [], goal = null, yLabel = "", width = 760, height = 300 }) {
+  const xs = [...new Set(series.flatMap(s => s.points.map(p => p.x)).concat(phaseLines.map(p => p.x)))].sort();
+  const pad = { l: 46, r: 16, t: 16, b: 46 };
+  const W = width - pad.l - pad.r, H = height - pad.t - pad.b;
+  const maxY = Math.max(1, goal || 0, ...series.flatMap(s => s.points.map(p => Number(p.y) || 0)));
+  const top = maxY <= 5 ? 5 : maxY <= 10 ? 10 : maxY <= 100 && maxY > 20 ? 100 : Math.ceil(maxY / 10) * 10;
+  const X = x => pad.l + (xs.length <= 1 ? W / 2 : (xs.indexOf(x) / (xs.length - 1)) * W);
+  const Y = y => pad.t + H - (Math.min(y, top) / top) * H;
+  const font = 'font-family="Poppins, Arial, sans-serif"';
+  let o = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#fff"/>`;
+  for (let i = 0; i <= 5; i++) {
+    const v = (top / 5) * i, y = Y(v);
+    o += `<line x1="${pad.l}" x2="${width - pad.r}" y1="${y}" y2="${y}" stroke="#E2E8F0"/>`;
+    o += `<text x="${pad.l - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#718096" ${font}>${Math.round(v * 10) / 10}</text>`;
+  }
+  const step = Math.max(1, Math.ceil(xs.length / 10));
+  xs.forEach((x, i) => {
+    if (i % step) return;
+    const label = /^\d{4}-\d{2}-\d{2}$/.test(x) ? `${x.slice(8)}/${x.slice(5, 7)}` : x;
+    o += `<text x="${X(x)}" y="${height - pad.b + 18}" text-anchor="middle" font-size="11" fill="#718096" ${font}>${esc(label)}</text>`;
+  });
+  if (yLabel) o += `<text x="12" y="${pad.t + H / 2}" transform="rotate(-90 12 ${pad.t + H / 2})" text-anchor="middle" font-size="11" fill="#718096" ${font}>${esc(yLabel)}</text>`;
+  if (goal !== null && goal !== undefined && goal <= top) {
+    o += `<line x1="${pad.l}" x2="${width - pad.r}" y1="${Y(goal)}" y2="${Y(goal)}" stroke="#8DC63F" stroke-width="1.5" stroke-dasharray="6 4"/>`;
+    o += `<text x="${width - pad.r}" y="${Y(goal) - 5}" text-anchor="end" font-size="10" fill="#5A8A1F" ${font}>goal</text>`;
+  }
+  phaseLines.forEach(p => {
+    o += `<line x1="${X(p.x)}" x2="${X(p.x)}" y1="${pad.t}" y2="${pad.t + H}" stroke="#14293D" stroke-dasharray="3 3"/>`;
+    o += `<text x="${X(p.x) + 4}" y="${pad.t + 10}" font-size="10" fill="#14293D" ${font}>${esc(p.label)}</text>`;
+  });
+  series.forEach(s => {
+    const pts = [...s.points].sort((a, b) => (a.x < b.x ? -1 : 1));
+    if (pts.length > 1) o += `<polyline fill="none" stroke="${s.color}" stroke-width="2" points="${pts.map(p => `${X(p.x)},${Y(p.y)}`).join(" ")}"/>`;
+    pts.forEach(p => { o += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="3.5" fill="${s.color}"/>`; });
+  });
+  if (series.length > 1) {
+    let lx = pad.l;
+    series.forEach(s => {
+      o += `<rect x="${lx}" y="${height - 14}" width="10" height="10" rx="2" fill="${s.color}"/><text x="${lx + 14}" y="${height - 5}" font-size="11" fill="#14293D" ${font}>${esc(s.name)}</text>`;
+      lx += 26 + String(s.name).length * 6.5;
+    });
+  }
+  if (!xs.length) o += `<text x="${width / 2}" y="${height / 2}" text-anchor="middle" font-size="12" fill="#A0AEC0" ${font}>Belum ada data</text>`;
+  return o + "</svg>";
+}
+
+// Build chart input for one target from its recorded entries
+// (each: { date, value, data }), oldest first.
+export function targetChart(target, entries, phaseLines = []) {
+  const cfg = target.config || {};
+  const lines = phaseLines.map(p => ({ x: p.line_date, label: p.label }));
+  if (target.method === "prompting") {
+    const codes = (target.prompt_codes || []);
+    return {
+      series: codes.map(c => ({ name: c.code, color: c.color, points: entries.map(e => ({ x: e.date, y: Number(e.data?.counts?.[c.code]) || 0 })) })),
+      goal: Number(cfg.min_count) || null, phaseLines: lines, yLabel: "Jumlah per sesi",
+    };
+  }
+  const goal = { trial: cfg.goal_pct, percentage: cfg.goal_pct, interval: cfg.goal_pct, frequency: cfg.goal_count, duration: cfg.goal_seconds, latency: cfg.goal_seconds }[target.method];
+  const yLabel = { trial: "% benar", percentage: "% benar", interval: "% interval", frequency: "Frekuensi", duration: "Detik", latency: "Detik (rata-rata)", probe: "Ya = 1" }[target.method];
+  return {
+    series: [{ name: target.title, color: "#1E75BC", points: entries.map(e => ({ x: e.date, y: Number(e.value) || 0 })) }],
+    goal: goal === undefined ? null : Number(goal), phaseLines: lines, yLabel,
+  };
+}
+
+// Rasterise an SVG string to PNG bytes (browser only) for the Word report.
+export function svgToPng(svg, width = 760, height = 300, scale = 2) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas");
+      c.width = width * scale; c.height = height * scale;
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(b => (b ? b.arrayBuffer().then(buf => resolve(new Uint8Array(buf))) : reject(new Error("PNG gagal dibuat"))), "image/png");
+    };
+    img.onerror = () => reject(new Error("Grafik gagal dirender"));
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  });
+}

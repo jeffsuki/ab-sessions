@@ -1,0 +1,287 @@
+import { useEffect, useRef, useState } from "react";
+import { draftKey, readDraft, writeDraft, removeDraft } from "../lib/localFirst.js";
+import { supabase, run } from "../supabase.js";
+import { useLoad, Loader, Modal, Field, StatusPill, go, useAction } from "../lib/ui.jsx";
+import { METHODS, metric, goalText, fmtSeconds, fmtDate } from "../lib/logic.js";
+import { endSession } from "../lib/data.js";
+
+// `start` lives in the session screen so a running timer survives switching targets.
+function Stopwatch({ label, onStop, disabled, start, setStart }) {
+  const [, tick] = useState(0);
+  useEffect(() => { if (!start) return; const i = setInterval(() => tick(n => n + 1), 250); return () => clearInterval(i); }, [start]);
+  const elapsed = start ? (Date.now() - start) / 1000 : 0;
+  return (
+    <>
+      <div className="clock">{fmtSeconds(elapsed)}</div>
+      {start
+        ? <button className="btn danger lg" onClick={() => { onStop(Math.max(1, Math.round(elapsed))); setStart(null); }}>Berhenti dan simpan</button>
+        : <button className="btn primary lg" disabled={disabled} onClick={() => setStart(Date.now())}>{label}</button>}
+    </>
+  );
+}
+
+// The running record of taps, newest last, with one undo for the last tap.
+function Tape({ items, onUndo, ro, empty }) {
+  return (
+    <div className="row spread">
+      <div className="tape grow">{items.length ? items.slice(-40).map((it, i) => <span key={i} style={{ background: it.color }}>{it.label}</span>) : <span className="small muted" style={{ color: "var(--muted)", background: "none", fontWeight: 400 }}>{empty}</span>}</div>
+      {!ro && items.length > 0 && <button className="btn sm" onClick={onUndo}>Urungkan</button>}
+    </div>
+  );
+}
+
+const GREEN = "#2F855A", AMBER = "#D69E2E", RED = "#D64545";
+
+// One recorder per data collection method. `set` replaces the entry's data.
+function Recorder({ target, data, set, ro, timer, setTimer }) {
+  const cfg = target.config || {};
+  const d = data || {};
+  switch (target.method) {
+    case "prompting": {
+      const codes = target.prompt_codes || [];
+      const color = Object.fromEntries(codes.map(p => [p.code, p.color]));
+      const seq = d.seq || [];
+      const n = code => Number(d.counts?.[code]) || 0;
+      const tap = code => set({ ...d, counts: { ...d.counts, [code]: n(code) + 1 }, seq: [...seq, code] });
+      const undo = () => { const code = seq.at(-1); set({ ...d, counts: { ...d.counts, [code]: Math.max(0, n(code) - 1) }, seq: seq.slice(0, -1) }); };
+      return (<>
+        <div className="ladder">{codes.map(p => (
+          <button key={p.code} className="rung" style={{ "--c": p.color }} disabled={ro} onClick={() => tap(p.code)} aria-label={`${p.name}, ${n(p.code)}`}>
+            <span className="rung-code">{p.code}</span><span className="rung-name">{p.name}</span><span className="rung-n">{n(p.code)}</span>
+          </button>))}</div>
+        <Tape ro={ro} items={seq.map(c => ({ label: c, color: color[c] || "#8896A8" }))} onUndo={undo} empty="Ketuk baris sesuai prompt yang diberikan pada tiap percobaan." />
+      </>);
+    }
+    case "trial": {
+      const trials = d.trials || [];
+      const add = v => set({ ...d, trials: [...trials, v] });
+      return (<>
+        <div className="choices">
+          <button className="choice" style={{ "--c": GREEN }} disabled={ro} onClick={() => add("+")}>Benar</button>
+          <button className="choice" style={{ "--c": AMBER }} disabled={ro} onClick={() => add("p")}>Dengan prompt</button>
+          <button className="choice" style={{ "--c": RED }} disabled={ro} onClick={() => add("-")}>Salah</button>
+        </div>
+        <Tape ro={ro} items={trials.map(t => ({ label: t === "+" ? "+" : t === "p" ? "P" : "−", color: t === "+" ? GREEN : t === "p" ? AMBER : RED }))} onUndo={() => set({ ...d, trials: trials.slice(0, -1) })} empty="Catat hasil tiap percobaan secara berurutan." />
+      </>);
+    }
+    case "percentage": {
+      const seq = d.seq || [];
+      const tap = k => set({ ...d, [k]: (Number(d[k]) || 0) + 1, seq: [...seq, k] });
+      const undo = () => { const k = seq.at(-1); set({ ...d, [k]: Math.max(0, (Number(d[k]) || 0) - 1), seq: seq.slice(0, -1) }); };
+      return (<>
+        <div className="ladder">
+          <button className="rung" style={{ "--c": GREEN }} disabled={ro} onClick={() => tap("correct")}><span className="rung-name" style={{ color: "inherit", fontWeight: 600 }}>Benar</span><span className="rung-n">{Number(d.correct) || 0}</span></button>
+          <button className="rung" style={{ "--c": RED }} disabled={ro} onClick={() => tap("incorrect")}><span className="rung-name" style={{ color: "inherit", fontWeight: 600 }}>Salah</span><span className="rung-n">{Number(d.incorrect) || 0}</span></button>
+        </div>
+        <Tape ro={ro} items={seq.map(k => ({ label: k === "correct" ? "+" : "−", color: k === "correct" ? GREEN : RED }))} onUndo={undo} empty="Hitung respon benar dan salah." />
+      </>);
+    }
+    case "frequency": {
+      const count = Number(d.count) || 0;
+      return (<>
+        <button className="pad" disabled={ro} onClick={() => set({ ...d, count: count + 1, touched: true })} aria-label={`Tambah kejadian, sekarang ${count}`}><b>{count}</b>ketuk tiap kejadian</button>
+        <div className="row" style={{ justifyContent: "center" }}>
+          {!ro && count > 0 && <button className="btn sm" onClick={() => set({ ...d, count: count - 1 })}>Urungkan</button>}
+          {!ro && !count && <label className="switch"><input type="checkbox" checked={!!d.touched} onChange={e => set({ ...d, touched: e.target.checked })} />Diamati, tidak ada kejadian</label>}
+        </div>
+      </>);
+    }
+    case "duration":
+    case "latency": {
+      const key = target.method === "duration" ? "episodes" : "latencies";
+      const list = d[key] || [];
+      return (<>
+        <Stopwatch disabled={ro} start={timer} setStart={setTimer} label={target.method === "duration" ? "Mulai hitung durasi" : "Instruksi diberikan"} onStop={sec => set({ ...d, [key]: [...list, sec] })} />
+        <Tape ro={ro} items={list.map(sec => ({ label: fmtSeconds(sec), color: "#1E75BC" }))} onUndo={() => set({ ...d, [key]: list.slice(0, -1) })}
+          empty={target.method === "duration" ? "Tiap episode tercatat di sini." : "Hentikan saat anak mulai merespon."} />
+      </>);
+    }
+    case "interval": {
+      const n = Number(cfg.interval_count) || 10;
+      const iv = Array.from({ length: n }, (_, i) => d.intervals?.[i] ?? null);
+      const cycle = i => set({ ...d, intervals: iv.map((v, j) => (j !== i ? v : v === null ? true : v === true ? false : null)) });
+      return (<>
+        <div className="small muted">Tiap kotak adalah satu interval {cfg.interval_seconds} detik. Ketuk sekali bila perilaku muncul, dua kali bila tidak muncul.</div>
+        <div className="cells">{iv.map((v, i) => <button key={i} disabled={ro} className={v === null ? "" : v ? "y" : "n"} onClick={() => cycle(i)} aria-label={`Interval ${i + 1}: ${v === null ? "kosong" : v ? "muncul" : "tidak muncul"}`}>{v === null ? i + 1 : v ? "Ya" : "Tdk"}</button>)}</div>
+      </>);
+    }
+    case "probe":
+      return <div className="choices">
+        <button className={"choice" + (d.result === "yes" ? "" : " off")} style={{ "--c": GREEN }} disabled={ro} onClick={() => set({ ...d, result: d.result === "yes" ? null : "yes" })}>Ya, benar</button>
+        <button className={"choice" + (d.result === "no" ? "" : " off")} style={{ "--c": RED }} disabled={ro} onClick={() => set({ ...d, result: d.result === "no" ? null : "no" })}>Tidak</button></div>;
+    default: return null;
+  }
+}
+
+export default function SessionBoard({ sessionId, me }) {
+  const state = useLoad(async () => {
+    const session = await run(supabase.from("sessions").select("*").eq("id", sessionId).single());
+    const [client, targets, entries, codes, curricula] = await Promise.all([
+      run(supabase.from("clients").select("*").eq("id", session.client_id).single()),
+      run(supabase.from("targets").select("*").eq("client_id", session.client_id)),
+      run(supabase.from("session_entries").select("*").eq("session_id", sessionId)),
+      run(supabase.from("behavior_codes").select("*").order("code")),
+      run(supabase.from("curricula").select("*")),
+    ]);
+    return { session, client, targets, entries, codes, curricula };
+  }, [sessionId]);
+  const [entries, setEntries] = useState(null);
+  const [note, setNote] = useState("");
+  const [saveState, setSaveState] = useState("saved");
+  const [modal, setModal] = useState(null);
+  const [active, setActive] = useState(0);
+  const [timers, setTimers] = useState({});
+  const dirty = useRef(new Set());
+  const latest = useRef([]);
+  const { busy, error, act } = useAction();
+
+  // Unsent taps and comments are mirrored on the device, so closing the tab or
+  // losing signal mid-session does not lose them.
+  const localKey = draftKey("session", sessionId);
+  const local = useRef({ entries: {}, note: null });
+  const saveLocal = () => writeDraft(localKey, local.current);
+  useEffect(() => {
+    if (!state.data) return;
+    const kept = state.data.session.status === "completed" ? null : readDraft(localKey);
+    local.current = { entries: kept?.entries || {}, note: kept?.note ?? null };
+    const unsent = Object.keys(local.current.entries);
+    setEntries(state.data.entries.map(e => (local.current.entries[e.id] ? { ...e, ...local.current.entries[e.id] } : e)));
+    setNote(local.current.note ?? state.data.session.note ?? "");
+    if (unsent.length) { unsent.forEach(id => dirty.current.add(id)); setSaveState("dirty"); }
+  }, [state.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  latest.current = entries || [];
+
+  const flush = async () => {
+    for (const id of [...dirty.current]) {
+      const e = latest.current.find(x => x.id === id);
+      if (e) {
+        const sent = JSON.stringify([e.data, e.comment, e.recorded]);
+        await run(supabase.from("session_entries").update({ data: e.data, comment: e.comment || null, recorded: e.recorded, updated_at: new Date().toISOString() }).eq("id", id));
+        const now = latest.current.find(x => x.id === id);
+        if (now && JSON.stringify([now.data, now.comment, now.recorded]) !== sent) continue; // changed while sending: keep it queued
+      }
+      dirty.current.delete(id); delete local.current.entries[id]; saveLocal();
+    }
+  };
+  // Autosave shortly after each change so a dropped connection loses very little.
+  useEffect(() => {
+    if (saveState !== "dirty") return;
+    const t = setTimeout(() => { setSaveState("saving"); flush().then(() => setSaveState(dirty.current.size ? "dirty" : "saved"), () => setSaveState("error")); }, 700);
+    return () => clearTimeout(t);
+  }, [saveState, entries]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A failed save retries on its own, and at once when the signal returns.
+  useEffect(() => {
+    if (saveState !== "error") return;
+    const again = () => setSaveState("dirty");
+    const t = setTimeout(again, 5000);
+    window.addEventListener("online", again);
+    return () => { clearTimeout(t); window.removeEventListener("online", again); };
+  }, [saveState]);
+
+  const patch = (id, p) => {
+    const cur = latest.current.find(e => e.id === id);
+    if (cur) { const n = { ...cur, ...p }; local.current.entries[id] = { data: n.data, comment: n.comment, recorded: n.recorded }; saveLocal(); }
+    dirty.current.add(id); setEntries(es => es.map(e => (e.id === id ? { ...e, ...p } : e))); setSaveState("dirty");
+  };
+  const changeNote = text => { local.current.note = text; saveLocal(); setNote(text); };
+
+  return (
+    <Loader state={state}>{({ session, client, targets, codes, curricula }) => {
+      if (!entries) return null;
+      const ro = session.status === "completed";
+      const byId = Object.fromEntries(targets.map(t => [t.id, t]));
+      const cur = Object.fromEntries(curricula.map(c => [c.id, c]));
+      const shown = entries.filter(e => byId[e.target_id]);
+      const idx = Math.min(active, Math.max(0, shown.length - 1));
+      const e = shown[idx], t = e && byId[e.target_id], m = e && metric(t, e.data);
+      const finish = () => act(async () => {
+        if (Object.values(timers).some(Boolean)) throw new Error("Masih ada timer yang berjalan. Hentikan dulu supaya durasinya tersimpan.");
+        await flush();
+        await endSession({ ...session, note }, latest.current, byId);
+        removeDraft(localKey);
+        go(`/clients/${client.id}/overview`);
+      });
+      const offBoard = targets.filter(x => x.status !== "discontinued" && !entries.some(en => en.target_id === x.id));
+      const addTarget = x => act(async () => {
+        const row = await run(supabase.from("session_entries").insert({ session_id: session.id, target_id: x.id, data: {} }).select().single());
+        setEntries(es => [...es, row]); setActive(shown.length); setModal(null);
+      });
+      const saveText = ro ? "Sesi selesai, hanya bisa dilihat" : saveState === "saved" ? "Tersimpan" : saveState === "error" ? "Tersimpan di perangkat ini, menunggu sinyal" : "Menyimpan";
+      return (
+        <div className="sess">
+          <div className="sess-top">
+            <button className="btn sm" onClick={() => go(`/clients/${client.id}/sessions`)}>Keluar dari sesi</button>
+            <div className="grow"><b>{client.full_name}</b><div className="sub">{fmtDate(session.session_date)}, {saveText}</div></div>
+            {!ro && <>
+              <button className="btn sm" onClick={() => setModal("add")}>Tambah target</button>
+              <button className="btn sm" onClick={() => setModal({ antecedent: "", behavior: "", consequence: "", reason: "" })}>Catat ABC</button>
+              <button className="btn gold" onClick={() => setModal("end")}>Akhiri sesi</button>
+            </>}
+          </div>
+          {error && <div className="err" style={{ margin: 12 }}>{error}</div>}
+          {saveState === "error" && <div className="info" style={{ margin: 12 }}>Sinyal terputus. Data sesi aman di perangkat ini dan dikirim otomatis saat sinyal kembali. <a onClick={() => setSaveState("dirty")}>Kirim sekarang</a></div>}
+          <div className="sess-body">
+            <nav className="rail" aria-label="Target sesi ini">{shown.map((en, i) => {
+              const tt = byId[en.target_id], mm = metric(tt, en.data);
+              return (
+                <button key={en.id} className={"rail-item" + (i === idx ? " on" : "") + (en.recorded ? "" : " skip")} onClick={() => setActive(i)}>
+                  <span className={"mark" + (en.recorded && mm.hasData ? (mm.success ? " hit" : " has") : "")} />
+                  <span><b>{tt.title}</b><span className="res">{timers[en.id] ? "Timer berjalan" : !en.recorded ? "Dilewati" : mm.hasData ? mm.display : "Belum ada data"}</span></span>
+                </button>);
+            })}</nav>
+            {e ? (
+              <section className="focus" key={e.id}>
+                <div>
+                  <div className="row small muted" style={{ gap: 6 }}><span className="cdot" style={{ background: cur[t.curriculum_id]?.color || "#C3CCD8" }} />{cur[t.curriculum_id]?.name || "Tanpa curriculum"}, {METHODS[t.method]}{t.status === "mastered" && ", maintenance"}</div>
+                  <h1>{t.title}</h1>
+                  <div className="small muted">Kriteria: {goalText(t)}</div>
+                </div>
+                {e.recorded ? <>
+                  <div className="focus-result" style={{ color: !m.hasData ? "var(--muted)" : m.success ? "var(--ok)" : "#B7600A" }}>
+                    {m.hasData ? `${m.display}, ${m.success ? "kriteria tercapai" : "belum tercapai"}` : "Belum ada data"}
+                  </div>
+                  <Recorder target={t} data={e.data} ro={ro} set={data => patch(e.id, { data })} timer={timers[e.id] || null} setTimer={v => setTimers(ts => ({ ...ts, [e.id]: v }))} />
+                  {t.track_behaviors && codes.length > 0 && <div>
+                    <div className="small muted" style={{ marginBottom: 4 }}>Problem behavior selama target ini</div>
+                    <div className="row">{codes.map(c => { const v = Number(e.data?.behaviors?.[c.code]) || 0; return (
+                      <span key={c.code} className="row" style={{ gap: 4 }}>
+                        <button className="btn sm" title={c.name} disabled={ro} onClick={() => patch(e.id, { data: { ...e.data, behaviors: { ...e.data?.behaviors, [c.code]: v + 1 } } })}>{c.code} {v}</button>
+                        {!ro && v > 0 && <a onClick={() => patch(e.id, { data: { ...e.data, behaviors: { ...e.data?.behaviors, [c.code]: v - 1 } } })}>kurangi</a>}
+                      </span>); })}</div></div>}
+                  <input className="input" style={{ margin: 0 }} placeholder="Komentar untuk target ini" value={e.comment || ""} disabled={ro} onChange={ev => patch(e.id, { comment: ev.target.value })} />
+                </> : <div className="card muted">Target ini dilewati pada sesi ini dan tidak akan masuk catatan.</div>}
+                <div className="focus-nav">
+                  <button className="btn" disabled={idx === 0} onClick={() => setActive(idx - 1)}>Sebelumnya</button>
+                  {!ro && <button className="btn" onClick={() => patch(e.id, { recorded: !e.recorded })}>{e.recorded ? "Lewati target ini" : "Catat target ini"}</button>}
+                  <button className="btn primary" disabled={idx >= shown.length - 1} onClick={() => setActive(idx + 1)}>Berikutnya</button>
+                </div>
+              </section>
+            ) : <section className="focus"><div className="card muted">Belum ada target di sesi ini. Pilih Tambah target.</div></section>}
+          </div>
+          {modal === "add" && <Modal title="Tambah target ke sesi" onClose={() => setModal(null)}>
+            {offBoard.length ? <div className="list">{offBoard.map(x => (
+              <div key={x.id} className="item click" onClick={() => addTarget(x)}><div className="grow"><b>{x.title}</b><div className="small muted">{METHODS[x.method]}</div></div><StatusPill status={x.status} /></div>))}</div>
+              : <div className="muted">Semua target klien ini sudah ada di sesi.</div>}
+          </Modal>}
+          {modal === "end" && <Modal title="Periksa sebelum mengakhiri" onClose={() => setModal(null)}>
+            {error && <div className="err">{error}</div>}
+            <table className="t" style={{ marginBottom: 12 }}><tbody>{shown.map(en => { const tt = byId[en.target_id], mm = metric(tt, en.data); const saved = en.recorded && mm.hasData; return (
+              <tr key={en.id}><td><b>{tt.title}</b></td><td>{saved ? mm.display : <span className="muted">{en.recorded ? "Tanpa data, tidak disimpan" : "Dilewati"}</span>}</td>
+                <td>{saved && (mm.success ? <span style={{ color: "var(--ok)", fontWeight: 600 }}>Tercapai</span> : "Belum")}</td></tr>); })}</tbody></table>
+            <Field label="Catatan sesi"><textarea value={note} onChange={ev => changeNote(ev.target.value)} placeholder="Kondisi anak, hal yang perlu diketahui terapis berikutnya" /></Field>
+            <button className="btn green lg" disabled={busy} onClick={finish}>{busy ? "Menyimpan" : "Simpan dan akhiri sesi"}</button>
+          </Modal>}
+          {modal && typeof modal === "object" && <Modal title="Catat ABC data" onClose={() => setModal(null)}>
+            <form onSubmit={ev => { ev.preventDefault(); act(async () => { await run(supabase.from("abc_records").insert({ ...modal, client_id: client.id, session_id: session.id, staff_id: me.id })); setModal(null); }); }}>
+              <Field label="Antecedent (apa yang terjadi sebelumnya)"><textarea required value={modal.antecedent} onChange={ev => setModal({ ...modal, antecedent: ev.target.value })} /></Field>
+              <Field label="Behavior"><textarea required value={modal.behavior} onChange={ev => setModal({ ...modal, behavior: ev.target.value })} /></Field>
+              <Field label="Consequence"><textarea value={modal.consequence} onChange={ev => setModal({ ...modal, consequence: ev.target.value })} /></Field>
+              <Field label="Kemungkinan fungsi perilaku"><input value={modal.reason} onChange={ev => setModal({ ...modal, reason: ev.target.value })} /></Field>
+              <button className="btn primary" disabled={busy}>Simpan</button>
+            </form></Modal>}
+        </div>
+      );
+    }}</Loader>
+  );
+}

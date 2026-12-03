@@ -1,0 +1,82 @@
+// Data operations shared by several pages.
+import { supabase, run } from "../supabase.js";
+import { emptyData, maintenanceDue, metric, recommendationFor, statusPatch, todayStr, REC_KINDS } from "./logic.js";
+
+// Recorded entries of completed sessions for the given targets, oldest first:
+// { [targetId]: [{ id, date, value, success, data, comment, staff_id, session_id }] }
+export async function loadHistory(targetIds, { from, to } = {}) {
+  if (!targetIds.length) return {};
+  let q = supabase.from("session_entries")
+    .select("id,target_id,value,success,data,comment,sessions!inner(id,session_date,status,staff_id)")
+    .in("target_id", targetIds).eq("recorded", true).eq("sessions.status", "completed");
+  if (from) q = q.gte("sessions.session_date", from);
+  if (to) q = q.lte("sessions.session_date", to);
+  const rows = await run(q);
+  const out = {};
+  rows.forEach(r => (out[r.target_id] ||= []).push({ id: r.id, date: r.sessions.session_date, value: r.value, success: r.success, data: r.data, comment: r.comment, staff_id: r.sessions.staff_id, session_id: r.sessions.id }));
+  Object.values(out).forEach(a => a.sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0)));
+  return out;
+}
+
+// Start a session (or resume the open one) and return its id. The board gets
+// every in-acquisition target plus mastered targets whose maintenance is due.
+export async function startSession(client, targets, me) {
+  const open = await run(supabase.from("sessions").select("id").eq("client_id", client.id).eq("status", "in_progress").limit(1));
+  if (open.length) return open[0].id;
+  const today = todayStr();
+  const maint = targets.filter(t => t.status === "mastered" && t.maintenance?.enabled);
+  const hist = await loadHistory(maint.map(t => t.id));
+  const picked = targets.filter(t => t.status === "in_acquisition")
+    .concat(maint.filter(t => maintenanceDue(t, hist[t.id]?.at(-1)?.date, today)));
+  if (!picked.length) throw new Error("Belum ada target In acquisition untuk klien ini.");
+  const session = await run(supabase.from("sessions").insert({ client_id: client.id, staff_id: me.id, session_date: today }).select().single());
+  await run(supabase.from("session_entries").insert(picked.map(t => ({ session_id: session.id, target_id: t.id, data: emptyData(t.method, t.config) }))));
+  return session.id;
+}
+
+// Close a session: score every entry, mark the session completed, then raise
+// recommendations. Returns the number of new recommendations.
+export async function endSession(session, entries, targetsById) {
+  for (const e of entries) {
+    const m = metric(targetsById[e.target_id], e.data);
+    const recorded = e.recorded && m.hasData;
+    await run(supabase.from("session_entries").update({ data: e.data, comment: e.comment || null, recorded, value: recorded ? m.value : null, success: recorded ? m.success : null, updated_at: new Date().toISOString() }).eq("id", e.id));
+  }
+  await run(supabase.from("sessions").update({ status: "completed", ended_at: new Date().toISOString(), note: session.note || null }).eq("id", session.id));
+
+  const ids = entries.map(e => e.target_id);
+  const hist = await loadHistory(ids);
+  const openRecs = await run(supabase.from("recommendations").select("target_id").eq("client_id", session.client_id).eq("status", "new"));
+  const hasOpen = new Set(openRecs.map(r => r.target_id));
+  const recs = [];
+  ids.forEach(id => {
+    const t = targetsById[id], h = hist[id] || [];
+    const mine = h.find(x => x.session_id === session.id);
+    if (!mine || hasOpen.has(id)) return;
+    const kind = recommendationFor(t, h, mine.success);
+    if (kind) recs.push({ client_id: session.client_id, target_id: id, session_id: session.id, kind, from_status: REC_KINDS[kind].from, to_status: REC_KINDS[kind].to });
+  });
+  if (recs.length) await run(supabase.from("recommendations").insert(recs));
+  return recs.length;
+}
+
+// Accept or ignore a recommendation. Accepting changes the target's status and,
+// after a mastery, proposes the next target in the progression chain.
+export async function decideRecommendation(rec, accept, targetsById, me) {
+  const target = targetsById[rec.target_id];
+  if (accept && target && target.status === rec.from_status) {
+    await run(supabase.from("targets").update(statusPatch(rec.from_status, rec.to_status, todayStr())).eq("id", target.id));
+    const next = rec.kind === "mastered" && target.next_target_id ? targetsById[target.next_target_id] : null;
+    if (next && next.status === "pending") {
+      await run(supabase.from("recommendations").insert({ client_id: rec.client_id, target_id: next.id, session_id: rec.session_id, kind: "next_target", from_status: "pending", to_status: "in_acquisition" }));
+    }
+  }
+  await run(supabase.from("recommendations").update({ status: accept ? "accepted" : "ignored", decided_by: me.id, decided_at: new Date().toISOString() }).eq("id", rec.id));
+}
+
+export function downloadBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = name; a.click();
+  URL.revokeObjectURL(url);
+}

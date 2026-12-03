@@ -1,0 +1,41 @@
+import { supabase, run } from "../supabase.js";
+import { go, useLoad, Pill, useAction } from "../lib/ui.jsx";
+import { fmtDate } from "../lib/logic.js";
+import { draftKey, listDrafts, removeDraft, newId } from "../lib/localFirst.js";
+
+// Report list for one client. Reports still waiting to be sent (written while the
+// signal was bad) are listed from the device, so they are never invisible.
+export default function ClientReports({ ctx }) {
+  const clientId = ctx.client.id;
+  const state = useLoad(async () => {
+    let rows = [], offline = false;
+    try { rows = await run(supabase.from("reports").select("*").eq("client_id", clientId).order("created_at", { ascending: false })); }
+    catch { offline = true; }
+    const unsent = Object.fromEntries(listDrafts("report").filter(d => d.client_id === clientId && d.dirty).map(d => [d.value.id, d]));
+    const merged = rows.map(r => (unsent[r.id] ? { ...r, ...unsent[r.id].value, updated_at: unsent[r.id].saved_at, unsent: true } : r));
+    Object.values(unsent).forEach(d => { if (!rows.some(r => r.id === d.value.id)) merged.unshift({ ...d.value, updated_at: d.saved_at, unsent: true }); });
+    return { rows: merged, offline };
+  }, [clientId]);
+  const { error, act } = useAction();
+  const staff = Object.fromEntries(ctx.staff.map(s => [s.id, s.full_name]));
+  const remove = r => { if (window.confirm(`Hapus laporan "${r.title}"?`)) act(async () => { await run(supabase.from("reports").delete().eq("id", r.id)); removeDraft(draftKey("report", r.id)); await state.reload(); }); };
+  return (
+    <>
+      {error && <div className="err">{error}</div>}
+      <div className="row" style={{ marginBottom: 12 }}><button className="btn primary" onClick={() => go(`/report/${clientId}/${newId()}`)}>Tulis laporan baru</button></div>
+      {state.data?.offline && <div className="info">Daftar dari server belum bisa dimuat karena sinyal. Laporan yang tersimpan di perangkat ini tetap bisa dibuka.</div>}
+      {state.data && (state.data.rows.length ? (
+        <div className="card"><table className="t">
+          <thead><tr><th>Laporan</th><th>Status</th><th>Periode</th><th>Dibuat oleh</th><th>Diperbarui</th><th /></tr></thead>
+          <tbody>{state.data.rows.map(r => (
+            <tr key={r.id}><td><b>{r.title}</b></td>
+              <td>{r.status === "published" ? <Pill color="#276749" bg="#C6F6D5">Published</Pill> : <Pill color="#718096" bg="#EDF2F7">Draft</Pill>}
+                {r.unsent && <> <Pill color="#B7600A" bg="#FEF0DC">Belum terkirim</Pill></>}</td>
+              <td>{fmtDate(r.date_from)} – {fmtDate(r.date_to)}</td><td>{staff[r.created_by] || "-"}</td><td>{fmtDate(r.updated_at)}</td>
+              <td style={{ textAlign: "right", whiteSpace: "nowrap" }}><button className="btn sm" onClick={() => go(`/report/${clientId}/${r.id}`)}>Buka</button>{" "}
+                <button className="btn sm danger" onClick={() => remove(r)}>Hapus</button></td></tr>))}</tbody>
+        </table></div>
+      ) : <div className="card muted">Belum ada laporan untuk klien ini.</div>)}
+    </>
+  );
+}

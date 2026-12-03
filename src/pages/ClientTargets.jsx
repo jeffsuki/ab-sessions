@@ -1,0 +1,156 @@
+import { useState } from "react";
+import { supabase, run } from "../supabase.js";
+import { useLoad, Loader, Modal, Field, StatusPill, Pill, go, useAction } from "../lib/ui.jsx";
+import { METHODS, STATUSES, STATUS_ORDER, goalText, metric, statusPatch, todayStr, fmtDate } from "../lib/logic.js";
+import { loadHistory } from "../lib/data.js";
+import { chartSvg, targetChart } from "../lib/chart.js";
+import TargetEditor from "./TargetEditor.jsx";
+
+function FromDatabank({ ctx, onClose, onDone }) {
+  const state = useLoad(() => run(supabase.from("databank_targets").select("*").order("title")), []);
+  const [picked, setPicked] = useState(new Set());
+  const [q, setQ] = useState("");
+  const { busy, error, act } = useAction();
+  const toggle = id => setPicked(p => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const add = rows => act(async () => {
+    await run(supabase.from("targets").insert(rows.filter(r => picked.has(r.id)).map(r => ({
+      client_id: ctx.client.id, title: r.title, curriculum_id: r.curriculum_id, method: r.method, config: r.config, prompt_codes: r.prompt_codes,
+      clinical_description: r.clinical_description, simplified_description: r.simplified_description, status: "pending" }))));
+    onDone();
+  });
+  return (
+    <Modal wide title="Tambah target dari databank" onClose={onClose}>
+      {error && <div className="err">{error}</div>}
+      <input className="input" placeholder="Cari judul…" value={q} onChange={e => setQ(e.target.value)} style={{ marginBottom: 10 }} />
+      <Loader state={state}>{rows => (<>
+        <div style={{ maxHeight: 380, overflowY: "auto", marginBottom: 12 }}>
+          {rows.filter(r => r.title.toLowerCase().includes(q.toLowerCase())).map(r => (
+            <label key={r.id} className="switch" style={{ padding: "6px 0", color: "inherit", fontWeight: 500 }}>
+              <input type="checkbox" checked={picked.has(r.id)} onChange={() => toggle(r.id)} />{r.title} <span className="muted small">· {METHODS[r.method]}</span></label>
+          ))}
+          {!rows.length && <div className="muted">Databank masih kosong. Isi lewat Repository → Databank.</div>}
+        </div>
+        <button className="btn primary" disabled={busy || !picked.size} onClick={() => add(rows)}>Tambahkan {picked.size || ""} target (status Pending)</button>
+      </>)}</Loader>
+    </Modal>
+  );
+}
+
+function TargetDetail({ target, ctx }) {
+  const state = useLoad(async () => {
+    const [hist, lines] = await Promise.all([loadHistory([target.id]), run(supabase.from("phase_lines").select("*").eq("target_id", target.id).order("line_date"))]);
+    return { entries: hist[target.id] || [], lines };
+  }, [target.id]);
+  const [editing, setEditing] = useState(false);
+  const [phase, setPhase] = useState(null);
+  const { error, act } = useAction();
+  const cur = ctx.curricula.find(c => c.id === target.curriculum_id);
+  const staff = Object.fromEntries(ctx.staff.map(s => [s.id, s.full_name]));
+  const setStatus = to => act(async () => { await run(supabase.from("targets").update(statusPatch(target.status, to, todayStr())).eq("id", target.id)); await ctx.reload(); });
+  const remove = () => { if (window.confirm(`Hapus target "${target.title}" beserta seluruh datanya?`)) act(async () => { await run(supabase.from("targets").delete().eq("id", target.id)); go(`/clients/${ctx.client.id}/program`); await ctx.reload(); }); };
+  const next = ctx.targets.find(t => t.id === target.next_target_id);
+
+  return (
+    <>
+      <a className="small" onClick={() => go(`/clients/${ctx.client.id}/program`)}>Kembali ke semua program</a>
+      <div className="card" style={{ marginTop: 8 }}>
+        <div className="row spread">
+          <div><div className="row small muted" style={{ gap: 6 }}><span className="cdot" style={{ background: cur?.color || "#C3CCD8" }} />{cur?.name || "Tanpa curriculum"}, {METHODS[target.method]}</div><h1>{target.title}</h1></div>
+          <div className="row"><StatusPill status={target.status} /><button className="btn sm" onClick={() => setEditing(true)}>Ubah</button><button className="btn sm danger" onClick={remove}>Hapus</button></div>
+        </div>
+        <div className="bar" />
+        {error && <div className="err">{error}</div>}
+        <div className="grid2">
+          <div><div className="small muted">Clinical description</div>{target.clinical_description || "-"}</div>
+          <div><div className="small muted">Simplified description</div>{target.simplified_description || "-"}</div>
+          <div><div className="small muted">Goal &amp; success metric</div><b>{goalText(target)}</b></div>
+          <div><div className="small muted">Rekomendasi mastery</div>{target.rec_rule === "off" ? "Tidak aktif" : `${target.rec_count} sesi berhasil ${target.rec_rule === "consecutive" ? "berturut-turut" : "(total)"}`}</div>
+          <div><div className="small muted">Maintenance</div>{target.maintenance?.enabled ? `Setiap ${target.maintenance.every} ${{ day: "hari", week: "minggu", month: "bulan" }[target.maintenance.unit]}` : "Tidak aktif"}</div>
+          <div><div className="small muted">Target berikutnya</div>{next ? next.title : "-"}</div>
+        </div>
+        <div className="row small muted" style={{ marginTop: 12 }}>
+          <span>Introduced: {fmtDate(target.introduced_at)}</span><span>Paused: {fmtDate(target.paused_at)}</span><span>Reintroduced: {fmtDate(target.reintroduced_at)}</span>
+          <span>Mastered: {fmtDate(target.mastered_at)}</span><span>Discontinued: {fmtDate(target.discontinued_at)}</span>
+        </div>
+        <div className="row" style={{ marginTop: 12 }}>
+          <span className="small muted">Ubah status:</span>
+          {Object.keys(STATUSES).filter(s => s !== target.status).map(s => <button key={s} className="btn sm" onClick={() => setStatus(s)}>{STATUSES[s].label}</button>)}
+        </div>
+      </div>
+
+      <Loader state={state}>{({ entries, lines }) => (<>
+        <div className="card">
+          <div className="row spread"><h2>Progress</h2><button className="btn sm" onClick={() => setPhase({ line_date: todayStr(), label: "" })}>+ Phase line</button></div>
+          <div className="chart" dangerouslySetInnerHTML={{ __html: chartSvg(targetChart(target, entries, lines)) }} />
+          {lines.length > 0 && <div className="row small" style={{ marginTop: 8 }}>{lines.map(l => (
+            <Pill key={l.id}>{fmtDate(l.line_date)} · {l.label} <a onClick={() => act(async () => { await run(supabase.from("phase_lines").delete().eq("id", l.id)); await state.reload(); })}>×</a></Pill>))}</div>}
+        </div>
+        <div className="card">
+          <h2>Session records ({entries.length})</h2>
+          {entries.length ? <table className="t">
+            <thead><tr><th>Tanggal</th><th>Hasil</th><th>Goal</th><th>Dicatat oleh</th><th>Komentar</th></tr></thead>
+            <tbody>{[...entries].reverse().map(e => (
+              <tr key={e.id}><td>{fmtDate(e.date)}</td><td>{metric(target, e.data).display}</td>
+                <td>{e.success ? <Pill color="#276749" bg="#C6F6D5">Tercapai</Pill> : <Pill color="#9B2C2C" bg="#FED7D7">Belum</Pill>}</td>
+                <td>{staff[e.staff_id] || "-"}</td><td className="muted">{e.comment || "-"}</td></tr>
+            ))}</tbody></table> : <div className="muted">Belum ada sesi yang mencatat target ini.</div>}
+        </div>
+        {phase && <Modal title="Phase line" onClose={() => setPhase(null)}>
+          <form onSubmit={e => { e.preventDefault(); act(async () => { await run(supabase.from("phase_lines").insert({ target_id: target.id, ...phase })); setPhase(null); await state.reload(); }); }}>
+            <Field label="Tanggal"><input type="date" required value={phase.line_date} onChange={e => setPhase({ ...phase, line_date: e.target.value })} /></Field>
+            <Field label="Label (mis. Ganti prompt, Ganti terapis)"><input required value={phase.label} onChange={e => setPhase({ ...phase, label: e.target.value })} /></Field>
+            <button className="btn primary">Simpan</button>
+          </form></Modal>}
+      </>)}</Loader>
+      {editing && <TargetEditor mode="client" initial={target} clientId={ctx.client.id} curricula={ctx.curricula} prompts={ctx.prompts} siblings={ctx.targets}
+        onClose={() => setEditing(false)} onSaved={() => { setEditing(false); ctx.reload(); }} />}
+    </>
+  );
+}
+
+export default function ClientTargets({ ctx, sub }) {
+  const [adding, setAdding] = useState(false);
+  const [bank, setBank] = useState(false);
+  const [filter, setFilter] = useState("all");
+  const [q, setQ] = useState("");
+  const target = sub && ctx.targets.find(t => t.id === sub);
+  if (target) return <TargetDetail key={target.id} target={target} ctx={ctx} />;
+  const cur = Object.fromEntries(ctx.curricula.map(c => [c.id, c]));
+  const rows = ctx.targets.filter(t => (filter === "all" || t.status === filter) && t.title.toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || a.title.localeCompare(b.title));
+  const groups = [];
+  rows.forEach(t => {
+    const name = cur[t.curriculum_id]?.name || "Tanpa curriculum";
+    let g = groups.find(x => x.name === name);
+    if (!g) groups.push(g = { name, color: cur[t.curriculum_id]?.color || "#C3CCD8", items: [] });
+    g.items.push(t);
+  });
+  groups.sort((x, y) => x.name.localeCompare(y.name));
+  return (
+    <>
+      <div className="row" style={{ marginBottom: 10 }}>
+        <input className="input grow" style={{ margin: 0, maxWidth: 320 }} placeholder="Cari program" value={q} onChange={e => setQ(e.target.value)} />
+        <span className="grow" />
+        <button className="btn" onClick={() => setBank(true)}>Ambil dari databank</button>
+        <button className="btn primary" onClick={() => setAdding(true)}>Tambah target</button>
+      </div>
+      <div className="chips">
+        <button className={"chip" + (filter === "all" ? " on" : "")} onClick={() => setFilter("all")}>Semua ({ctx.targets.length})</button>
+        {STATUS_ORDER.map(k => { const n = ctx.targets.filter(t => t.status === k).length; return n ? <button key={k} className={"chip" + (filter === k ? " on" : "")} onClick={() => setFilter(k)}>{STATUSES[k].label} ({n})</button> : null; })}
+      </div>
+      {groups.length ? groups.map(g => (
+        <div key={g.name}>
+          <div className="group-h"><span className="cdot" style={{ background: g.color }} />{g.name}</div>
+          <div className="list">{g.items.map(t => (
+            <div key={t.id} className="item click" onClick={() => go(`/clients/${ctx.client.id}/program/${t.id}`)}>
+              <div className="grow"><b>{t.title}</b><div className="small muted">{METHODS[t.method]}. {goalText(t)}</div></div>
+              <StatusPill status={t.status} />
+            </div>))}</div>
+        </div>
+      )) : <div className="card muted" style={{ marginTop: 14 }}>{ctx.targets.length ? "Tidak ada program yang cocok." : "Belum ada program. Tambah target baru atau ambil dari databank."}</div>}
+      {adding && <TargetEditor mode="client" clientId={ctx.client.id} curricula={ctx.curricula} prompts={ctx.prompts} siblings={ctx.targets}
+        onClose={() => setAdding(false)} onSaved={() => { setAdding(false); ctx.reload(); }} />}
+      {bank && <FromDatabank ctx={ctx} onClose={() => setBank(false)} onDone={() => { setBank(false); ctx.reload(); }} />}
+    </>
+  );
+}
