@@ -83,19 +83,20 @@ function Databank() {
             <input className="input grow" style={{ margin: 0 }} placeholder="Cari judul atau deskripsi" value={q} onChange={e => setQ(e.target.value)} />
             <span className="small muted">{rows.length} target</span>
           </div>
-          {rows.length ? <table className="t">
-            <thead><tr><th>Judul</th><th>Curriculum</th><th>Method</th><th /></tr></thead>
-            <tbody>{rows.map(t => (
-              <tr key={t.id}>
-                <td><b>{t.title}</b><div className="small muted">{t.simplified_description || t.clinical_description}</div></td>
-                <td>{cur[t.curriculum_id]?.name || "-"}</td><td>{METHODS[t.method]}</td>
-                <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                  <button className="btn sm" onClick={() => setEdit(t)}>Ubah</button>{" "}
-                  <button className="btn sm danger" onClick={() => { if (window.confirm(`Hapus "${t.title}"?`)) act(async () => { await run(supabase.from("databank_targets").delete().eq("id", t.id)); await state.reload(); }); }}>Hapus</button>
-                </td>
-              </tr>
-            ))}</tbody>
-          </table> : <div className="muted">Databank masih kosong.</div>}
+          {rows.length ? Object.entries(rows.reduce((g, t) => { const k = `${cur[t.curriculum_id]?.name || "Tanpa curriculum"}|${t.subcategory || "Lainnya"}`; (g[k] ||= []).push(t); return g; }, {}))
+            .sort(([a], [b]) => a.localeCompare(b)).map(([k, items]) => (
+            <div key={k}>
+              <div className="bank-h"><span>{k.replace("|", ", ")}</span><span className="small muted">{items.length}</span></div>
+              <table className="t"><tbody>{items.map(t => (
+                <tr key={t.id}>
+                  <td><b>{t.title}</b><div className="small muted">{t.simplified_description || t.clinical_description}</div></td>
+                  <td style={{ whiteSpace: "nowrap" }}>{METHODS[t.method]}</td>
+                  <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                    <button className="btn sm" onClick={() => setEdit(t)}>Ubah</button>{" "}
+                    <button className="btn sm danger" onClick={() => { if (window.confirm(`Hapus "${t.title}"?`)) act(async () => { await run(supabase.from("databank_targets").delete().eq("id", t.id)); await state.reload(); }); }}>Hapus</button>
+                  </td>
+                </tr>))}</tbody></table>
+            </div>)) : <div className="muted">Databank masih kosong.</div>}
           {edit && <TargetEditor mode="template" initial={edit.id ? edit : null} curricula={d.curricula} prompts={d.prompts}
             onClose={() => setEdit(null)} onSaved={() => { setEdit(null); state.reload(); }} />}
         </>);

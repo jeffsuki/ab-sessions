@@ -83,6 +83,7 @@ create table public.databank_targets (
   id                     uuid primary key default gen_random_uuid(),
   title                  text not null,
   curriculum_id          uuid references public.curricula (id) on delete set null,
+  subcategory            text,                                 -- grouping inside a curriculum
   method                 text not null,
   clinical_description   text,
   simplified_description text,

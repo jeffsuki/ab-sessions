@@ -35,7 +35,8 @@ export default function TargetEditor({ mode, initial, clientId, curricula, promp
         clinical_description: f.clinical_description || null, simplified_description: f.simplified_description || null,
         config: f.config, prompt_codes: f.prompt_codes.map(({ code, name, color, kind }) => ({ code, name, color, kind })) };
       if (mode === "template") {
-        const q = initial?.id ? supabase.from("databank_targets").update(common).eq("id", initial.id) : supabase.from("databank_targets").insert(common);
+        const row = { ...common, subcategory: (f.subcategory || "").trim() || null };
+        const q = initial?.id ? supabase.from("databank_targets").update(row).eq("id", initial.id) : supabase.from("databank_targets").insert(row);
         return onSaved(await run(q.select().single()));
       }
       let row = { ...common, track_behaviors: f.track_behaviors, rec_rule: f.rec_rule, rec_count: Number(f.rec_count) || 1,
@@ -65,6 +66,7 @@ export default function TargetEditor({ mode, initial, clientId, curricula, promp
             {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
           <Field label="Curriculum"><select value={f.curriculum_id} onChange={e => set("curriculum_id", e.target.value)}>
             <option value="">—</option>{curricula.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+          {mode === "template" && <Field label="Subkategori"><input value={f.subcategory || ""} onChange={e => set("subcategory", e.target.value)} placeholder="mis. Requesting items" /></Field>}
           {mode === "client" && <Field label="Status"><select value={f.status} onChange={e => set("status", e.target.value)}>
             {Object.entries(STATUSES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></Field>}
         </div>

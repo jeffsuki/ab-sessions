@@ -183,3 +183,17 @@ label.f > textarea, textarea.input { font-weight:400; }
 .pick { display:flex; gap:10px; align-items:flex-start; padding:8px 6px; border-radius:10px; cursor:pointer; }
 .pick:hover { background:var(--paper); }
 .pick input { margin-top:4px; }
+/* databank picker: curricula on the left, targets grouped by subcategory */
+.bank { display:flex; gap:14px; align-items:flex-start; }
+.bank-cats { width:230px; flex:none; display:flex; flex-direction:column; gap:2px; max-height:440px; overflow-y:auto; }
+.bank-cats button { display:flex; align-items:center; gap:8px; text-align:left; background:none; border:none; border-radius:10px; padding:8px 10px; cursor:pointer; color:var(--ink); font-weight:500; }
+.bank-cats button:hover { background:var(--paper); }
+.bank-cats button.on { background:var(--sky); color:var(--blue); font-weight:600; }
+.bank-list { flex:1; min-width:0; max-height:440px; overflow-y:auto; }
+.bank-h { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:13px; font-weight:600; background:var(--paper); border-radius:10px; padding:7px 12px; margin:14px 0 4px; position:sticky; top:0; }
+.bank-list > div:first-child .bank-h, .card .bank-h:first-of-type { margin-top:0; }
+@media (max-width:700px) {
+  .bank { flex-direction:column; }
+  .bank-cats { width:100%; flex-direction:row; overflow-x:auto; max-height:none; }
+  .bank-cats button { flex:none; white-space:nowrap; }
+}

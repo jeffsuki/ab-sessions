@@ -10,9 +10,9 @@ function FromDatabank({ ctx, onClose, onDone }) {
   const state = useLoad(() => run(supabase.from("databank_targets").select("*").order("title")), []);
   const [picked, setPicked] = useState(new Set());
   const [q, setQ] = useState("");
-  const [cur, setCur] = useState("");
+  const [cur, setCur] = useState(null);
   const { busy, error, act } = useAction();
-  const toggle = id => setPicked(p => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const setMany = (ids, on) => setPicked(p => { const n = new Set(p); ids.forEach(id => (on ? n.add(id) : n.delete(id))); return n; });
   const add = rows => act(async () => {
     await run(supabase.from("targets").insert(rows.filter(r => picked.has(r.id)).map(r => ({
       client_id: ctx.client.id, title: r.title, curriculum_id: r.curriculum_id, method: r.method, config: r.config, prompt_codes: r.prompt_codes,
@@ -20,24 +20,47 @@ function FromDatabank({ ctx, onClose, onDone }) {
     onDone();
   });
   return (
-    <Modal wide title="Tambah target dari databank" onClose={onClose}>
+    <Modal wide title="Ambil target dari databank" onClose={onClose}>
       {error && <div className="err">{error}</div>}
-      <div className="row" style={{ marginBottom: 10 }}>
-        <select className="input" aria-label="Curriculum" style={{ margin: 0, width: "auto", maxWidth: "100%" }} value={cur} onChange={e => setCur(e.target.value)}>
-          <option value="">Semua curriculum</option>{ctx.curricula.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-        <input className="input grow" style={{ margin: 0 }} placeholder="Cari judul" value={q} onChange={e => setQ(e.target.value)} />
-      </div>
-      <Loader state={state}>{rows => (<>
-        <div style={{ maxHeight: 380, overflowY: "auto", marginBottom: 12 }}>
-          {rows.filter(r => (!cur || r.curriculum_id === cur) && `${r.title} ${r.simplified_description || ""}`.toLowerCase().includes(q.toLowerCase())).map(r => (
-            <label key={r.id} className="pick">
-              <input type="checkbox" checked={picked.has(r.id)} onChange={() => toggle(r.id)} />
-              <span><b>{r.title}</b><span className="small muted"> {METHODS[r.method]}</span>{r.simplified_description && <span className="small muted" style={{ display: "block" }}>{r.simplified_description}</span>}</span></label>
-          ))}
-          {!rows.length && <div className="muted">Databank masih kosong. Isi lewat Repository → Databank.</div>}
-        </div>
-        <button className="btn primary" disabled={busy || !picked.size} onClick={() => add(rows)}>Tambahkan {picked.size || ""} target (status Pending)</button>
-      </>)}</Loader>
+      <Loader state={state}>{rows => {
+        if (!rows.length) return <div className="muted">Databank masih kosong. Isi lewat Pustaka, Databank.</div>;
+        const have = new Set(ctx.targets.map(t => `${t.curriculum_id}|${t.title}`));
+        const cats = ctx.curricula.map(c => ({ ...c, n: rows.filter(r => r.curriculum_id === c.id).length })).filter(c => c.n);
+        const loose = rows.filter(r => !r.curriculum_id).length;
+        if (loose) cats.push({ id: "", name: "Tanpa curriculum", color: "#C3CCD8", n: loose });
+        const active = cur === null ? cats[0].id : cur;
+        const text = q.trim().toLowerCase();
+        const shown = text ? rows.filter(r => `${r.title} ${r.simplified_description || ""}`.toLowerCase().includes(text)) : rows.filter(r => (r.curriculum_id || "") === active);
+        const name = Object.fromEntries(cats.map(c => [c.id, c.name]));
+        const groups = {};
+        shown.forEach(r => { const k = (text ? `${name[r.curriculum_id || ""] || "Lainnya"}, ` : "") + (r.subcategory || "Lainnya"); (groups[k] ||= []).push(r); });
+        return (<>
+          <input className="input" style={{ marginBottom: 12 }} placeholder="Cari di semua curriculum" value={q} onChange={e => setQ(e.target.value)} />
+          <div className="bank">
+            <nav className="bank-cats" aria-label="Curriculum">{cats.map(c => (
+              <button key={c.id} className={!text && active === c.id ? "on" : ""} onClick={() => { setCur(c.id); setQ(""); }}>
+                <span className="cdot" style={{ background: c.color }} /><span className="grow">{c.name}</span><span className="small muted">{c.n}</span></button>))}</nav>
+            <div className="bank-list">
+              {Object.entries(groups).map(([g, items]) => {
+                const ids = items.map(r => r.id), all = ids.every(id => picked.has(id));
+                return (<div key={g}>
+                  <div className="bank-h"><span>{g}</span><a onClick={() => setMany(ids, !all)}>{all ? "Batalkan semua" : "Pilih semua"}</a></div>
+                  {items.map(r => (
+                    <label key={r.id} className="pick">
+                      <input type="checkbox" checked={picked.has(r.id)} onChange={() => setMany([r.id], !picked.has(r.id))} />
+                      <span><b>{r.title}</b><span className="small muted"> {METHODS[r.method]}</span>{have.has(`${r.curriculum_id}|${r.title}`) && <span className="small" style={{ color: "var(--ok)" }}> sudah ada di klien ini</span>}
+                        {r.simplified_description && <span className="small muted" style={{ display: "block" }}>{r.simplified_description}</span>}</span></label>))}
+                </div>);
+              })}
+              {!shown.length && <div className="muted">Tidak ada target yang cocok.</div>}
+            </div>
+          </div>
+          <div className="row" style={{ marginTop: 14 }}>
+            <button className="btn primary" disabled={busy || !picked.size} onClick={() => add(rows)}>Tambahkan {picked.size || ""} target</button>
+            <span className="small muted">Target masuk dengan status Pending dan bisa diubah setelahnya.</span>
+          </div>
+        </>);
+      }}</Loader>
     </Modal>
   );
 }

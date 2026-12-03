@@ -160,6 +160,21 @@ try:
         assert page.evaluate("window.__db.reports[0].status") == "published"
         print("offline report scenario ok")
 
+        # databank picker: curricula on the left, grouped by subcategory, pick a whole group
+        page.goto(page.url.split("#")[0] + "#/clients")
+        page.locator(".person", has_text="Klien Uji").click()
+        page.locator(".tabs a", has_text="Program").click()
+        page.get_by_role("button", name="Ambil dari databank").click()
+        expect(page.locator(".bank-cats button", has_text="Manding")).to_contain_text("2")
+        expect(page.locator(".bank-h", has_text="Requesting actions")).to_be_visible()
+        page.screenshot(path=f"{shots}/databank.png")
+        page.locator(".bank-h", has_text="Requesting actions").get_by_text("Pilih semua").click()
+        page.locator(".bank-cats button", has_text="Tacting").click()
+        page.get_by_text("Tact color: red").click()
+        page.get_by_role("button", name="Tambahkan 3 target").click()
+        expect(page.locator(".item", has_text="Tact color: red")).to_be_visible()
+        assert page.evaluate("window.__db.targets.filter(t => ['Mand for help','Mand for more','Tact color: red'].includes(t.title) && t.status === 'pending').length") == 3
+
         # client list shows the client; Pustaka + Tim load
         page.goto("http://localhost:5199/#/clients")
         expect(page.locator(".person", has_text="Klien Uji")).to_contain_text("7 program berjalan")

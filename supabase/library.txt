@@ -1,0 +1,801 @@
+== Manding | #8DC63F
+# Requesting items
+P|Mand for preferred item in view|Meminta benda yang disukai saat benda terlihat
+P|Mand for preferred item out of view|Meminta benda yang disukai walau benda tidak terlihat
+P|Mand for {food/makanan; drink/minuman; toy/mainan; book/buku; music or video/musik atau video; outdoor play/bermain di luar}|Meminta {} yang diinginkan
+P|Mand for missing item|Meminta benda yang hilang dari sebuah kegiatan, misalnya sendok saat makan
+P|Mand for item from a choice of two|Memilih dan meminta satu dari dua benda yang ditawarkan
+P|Mand for item by name without model|Meminta benda dengan menyebut namanya tanpa dicontohkan
+# Requesting actions
+P|Mand for action: {open/buka; push/dorong; up/angkat; go/jalan; come/ke sini; turn on/nyalakan; give/berikan; play/main; tickle/gelitik; swing/ayun}|Meminta orang lain melakukan: {}
+P|Mand for help|Meminta bantuan saat mengalami kesulitan
+P|Mand for more|Meminta tambah saat ingin melanjutkan kegiatan atau makanan
+P|Mand for attention|Memanggil atau meminta perhatian orang lain dengan tepat
+P|Mand for others to attend to own activity|Mengajak orang lain melihat apa yang sedang dikerjakan
+P|Mand for others to stop an action|Meminta orang lain berhenti melakukan sesuatu
+# Requesting a break or removal
+P|Mand for break|Meminta istirahat dengan cara yang tepat
+P|Mand to stop or all done|Menyampaikan sudah selesai atau ingin berhenti
+P|Mand for removal of aversive|Meminta sesuatu yang tidak disukai dijauhkan dengan cara yang tepat
+P|Mand 'no' to refuse an item|Menolak benda yang tidak diinginkan dengan kata "tidak"
+# Sentence length
+P|Mand using 1 word|Meminta dengan satu kata
+P|Mand using 2-word phrase|Meminta dengan dua kata, misalnya "mau bola"
+P|Mand using 3-word phrase|Meminta dengan tiga kata, misalnya "aku mau bola"
+P|Mand using full sentence|Meminta dengan kalimat lengkap, misalnya "aku mau main bola"
+P|Mand with adjective|Meminta dengan menyebut sifat benda, misalnya "bola besar"
+P|Mand with preposition|Meminta dengan menyebut posisi, misalnya "taruh di atas"
+P|Mand with quantity|Meminta dengan menyebut jumlah, misalnya "dua biskuit"
+P|Mand with color|Meminta dengan menyebut warna, misalnya "balok merah"
+# Requesting information
+P|Mand for information: {what/apa; where/di mana; who/siapa; when/kapan; why/kenapa; how/bagaimana; which/yang mana; whose/punya siapa}|Bertanya "{}" untuk mendapatkan informasi
+P|Mand 'can I' for permission|Meminta izin sebelum melakukan sesuatu
+# Peers and generalization
+P|Mand to peers|Meminta sesuatu langsung kepada teman sebaya
+P|Mand to unfamiliar adults|Meminta sesuatu kepada orang dewasa yang belum dikenal dekat
+P|Mand across settings|Meminta di tempat yang berbeda, seperti rumah, sekolah, dan tempat umum
+F+:10|Spontaneous mands per session|Jumlah permintaan spontan tanpa dibantu dalam satu sesi
+F+:10|Different mands per session|Jumlah jenis permintaan yang berbeda dalam satu sesi
+# Tolerating delay and denial
+P|Accepting 'no' after mand|Menerima jawaban "tidak" atau "nanti" tanpa perilaku bermasalah
+P|Waiting after mand|Menunggu dengan tenang setelah meminta sesuatu
+P|Accepting an alternative item|Menerima benda pengganti saat benda yang diminta tidak ada
+
+== Tacting | #1E75BC
+# Nouns
+T|Tact common objects|Menyebut nama benda sehari-hari
+T|Tact familiar people|Menyebut nama orang yang dikenal
+T|Tact {body parts/bagian tubuh; animals/hewan; food/makanan; drinks/minuman; fruits/buah; vegetables/sayuran; clothing/pakaian; vehicles/kendaraan; household items/benda di rumah; furniture/perabot; toys/mainan; school items/alat sekolah; kitchen items/alat dapur; bathroom items/benda di kamar mandi; places/tempat; community helpers/profesi}|Menyebut nama {}
+T|Tact parts of objects|Menyebut bagian dari benda, misalnya roda mobil
+T|Tact rooms in the house|Menyebut nama ruangan di rumah
+# Colors, shapes, sizes
+T|Tact color: {red/merah; blue/biru; yellow/kuning; green/hijau; orange/oranye; purple/ungu; pink/merah muda; brown/cokelat; black/hitam; white/putih}|Menyebut warna {}
+T|Tact shape: {circle/lingkaran; square/persegi; triangle/segitiga; rectangle/persegi panjang; star/bintang; heart/hati; oval/oval; diamond/belah ketupat}|Menyebut bentuk {}
+T|Tact size: {big and small/besar dan kecil; long and short/panjang dan pendek; tall and short/tinggi dan pendek; thick and thin/tebal dan tipis}|Menyebut ukuran {}
+# Actions
+T|Tact ongoing actions|Menyebut kegiatan yang sedang dilakukan seseorang
+T|Tact actions in pictures|Menyebut kegiatan yang terlihat pada gambar
+T|Tact own actions|Menyebut kegiatan yang sedang ia lakukan sendiri
+T|Tact actions in video|Menyebut kegiatan yang terlihat di video
+# Describing words
+T|Tact adjective pair: {hot and cold/panas dan dingin; wet and dry/basah dan kering; clean and dirty/bersih dan kotor; full and empty/penuh dan kosong; heavy and light/berat dan ringan; fast and slow/cepat dan lambat; hard and soft/keras dan lembut; open and closed/terbuka dan tertutup; same and different/sama dan berbeda; loud and quiet/keras dan pelan}|Menyebut sifat {}
+T|Tact preposition: {in/di dalam; on/di atas; under/di bawah; next to/di samping; behind/di belakang; in front of/di depan; between/di antara}|Menyebut posisi benda: {}
+T|Tact pronouns|Menggunakan kata ganti seperti aku, kamu, dia dengan tepat
+T|Tact possession|Menyebut kepemilikan, misalnya "punya ibu"
+T|Tact quantities (one and many)|Menyebut jumlah satu atau banyak
+# Feature, function, class
+T|Tact item by function|Menyebut benda berdasarkan kegunaannya
+T|Tact item by feature|Menyebut benda berdasarkan cirinya
+T|Tact item by class|Menyebut kelompok benda, misalnya buah atau kendaraan
+T|Tact function of an item|Menyebut kegunaan sebuah benda
+T|Tact features of an item|Menyebut ciri-ciri sebuah benda
+T|Tact class of an item|Menyebut kelompok dari sebuah benda
+# Phrases and sentences
+T|Tact with 2-component phrase (noun + verb)|Menyebut dengan dua unsur, misalnya "kucing makan"
+T|Tact with 2-component phrase (adjective + noun)|Menyebut dengan dua unsur, misalnya "bola besar"
+T|Tact with 3-component sentence|Menyebut dengan kalimat tiga unsur, misalnya "adik minum susu"
+T|Tact with carrier phrase 'I see'|Menyebut dengan awalan "aku lihat"
+T|Describe a picture scene|Menceritakan isi sebuah gambar
+# Senses and surroundings
+T|Tact environmental sounds|Menyebut sumber suara yang didengar
+T|Tact by touch|Menyebut benda yang diraba tanpa melihat
+T|Tact tastes and smells|Menyebut rasa dan bau
+T|Tact weather|Menyebut keadaan cuaca
+T|Tact emotions in others|Menyebut perasaan orang lain dari ekspresi wajah
+T|Tact what is wrong in a picture|Menyebut hal yang janggal pada gambar
+
+== Intraverbal | #B83280
+# Fill-ins
+T|Fill-in songs|Melanjutkan lirik lagu yang dikenal
+T|Fill-in fun phrases|Melanjutkan ucapan yang biasa didengar, misalnya "satu, dua, ..."
+T|Fill-in animal sounds|Menjawab suara hewan, misalnya "kucing bunyinya ..."
+T|Fill-in functions|Melengkapi kalimat tentang kegunaan benda
+T|Fill-in features|Melengkapi kalimat tentang ciri benda
+T|Fill-in classes|Melengkapi kalimat tentang kelompok benda
+T|Fill-in daily routines|Melengkapi kalimat tentang kegiatan sehari-hari
+# Personal information
+T|Answer personal information: {name/nama; age/umur; family names/nama anggota keluarga; address/alamat rumah; school name/nama sekolah; birthday/tanggal lahir; parent's phone number/nomor telepon orang tua; favorite things/hal yang disukai}|Menjawab pertanyaan tentang {}
+# WH questions
+T|Answer '{what/apa; where/di mana; who/siapa; when/kapan; why/kenapa; how/bagaimana; which/yang mana}' questions|Menjawab pertanyaan "{}"
+T|Answer yes or no questions|Menjawab pertanyaan dengan "ya" atau "tidak" secara tepat
+T|Answer 'what do you do when' questions|Menjawab apa yang dilakukan pada situasi tertentu
+T|Answer 'what do you need to' questions|Menjawab benda apa yang diperlukan untuk suatu kegiatan
+# Categories and associations
+T|Name items in a category|Menyebut beberapa benda dalam satu kelompok
+T|Name the category of items|Menyebut kelompok dari beberapa benda yang disebutkan
+T|Intraverbal by feature|Menjawab pertanyaan tentang ciri benda
+T|Intraverbal by function|Menjawab pertanyaan tentang kegunaan benda
+T|Answer opposites|Menyebut lawan kata
+T|Answer associations|Menyebut benda yang berhubungan, misalnya "sepatu dan ..."
+T|Tell what is the same and different|Menyebut persamaan dan perbedaan dua benda
+# Sequences and time
+T|Tell days of the week|Menyebut nama hari secara berurutan
+T|Tell months of the year|Menyebut nama bulan secara berurutan
+T|Tell what comes before and after|Menyebut apa yang terjadi sebelum dan sesudah
+T|Tell steps of a routine|Menyebut langkah suatu kegiatan rutin
+# Stories and events
+T|Answer questions about a short story|Menjawab pertanyaan setelah mendengar cerita pendek
+T|Describe recent events|Menceritakan kegiatan yang baru saja dilakukan
+T|Describe events from yesterday|Menceritakan kegiatan kemarin
+T|Tell about future plans|Menceritakan rencana kegiatan yang akan datang
+T|Retell a short story|Menceritakan kembali cerita pendek
+T|Answer questions with multiple parts|Menjawab pertanyaan yang memiliki beberapa bagian
+
+== Listener Responding | #319795
+# Attending to speaker
+T|Respond to own name|Menoleh atau merespons saat namanya dipanggil
+T|Respond to '{stop/berhenti; come here/ke sini; wait/tunggu; sit down/duduk; stand up/berdiri; give me/berikan; look/lihat; hands down/tangan di bawah}'|Mengikuti perintah "{}"
+# Following instructions
+P|Follow 1-step instruction with context|Mengikuti perintah sederhana dalam kegiatan sehari-hari
+P|Follow 1-step instruction without context|Mengikuti perintah satu langkah tanpa bantuan situasi
+P|Follow 2-step instruction|Mengikuti perintah dua langkah berurutan
+P|Follow 3-step instruction|Mengikuti perintah tiga langkah berurutan
+P|Follow instruction with a delay|Menjalankan perintah setelah jeda waktu
+T|Follow instruction to give item to person|Memberikan benda kepada orang yang disebutkan
+T|Follow instruction involving location|Mengikuti perintah yang menyebut tempat, misalnya "taruh di meja"
+T|Follow group instructions|Mengikuti perintah yang diberikan kepada kelompok
+T|Follow instructions from different adults|Mengikuti perintah dari orang dewasa yang berbeda
+# Selecting nouns
+T|Select common objects|Menunjuk atau mengambil benda yang disebutkan
+T|Select familiar people|Menunjuk orang yang disebutkan
+T|Select {body parts/bagian tubuh; animals/hewan; food/makanan; fruits/buah; vegetables/sayuran; clothing/pakaian; vehicles/kendaraan; household items/benda di rumah; furniture/perabot; toys/mainan; school items/alat sekolah; places/tempat; community helpers/profesi}|Menunjuk {} yang disebutkan
+# Selecting colors, shapes, sizes
+T|Select color: {red/merah; blue/biru; yellow/kuning; green/hijau; orange/oranye; purple/ungu; pink/merah muda; brown/cokelat; black/hitam; white/putih}|Menunjuk warna {}
+T|Select shape: {circle/lingkaran; square/persegi; triangle/segitiga; rectangle/persegi panjang; star/bintang; heart/hati}|Menunjuk bentuk {}
+T|Select by size|Menunjuk benda besar atau kecil yang disebutkan
+# Selecting actions and describing words
+T|Select actions in pictures|Menunjuk gambar kegiatan yang disebutkan
+T|Perform named actions|Melakukan gerakan yang disebutkan
+T|Select by adjective|Menunjuk benda berdasarkan sifat yang disebutkan
+T|Select by preposition|Meletakkan atau menunjuk benda sesuai posisi yang disebutkan
+T|Select by negation ('not the...')|Memilih benda yang bukan disebutkan
+T|Select by 2 attributes|Menunjuk benda berdasarkan dua sifat, misalnya "bola merah besar"
+# Array size and sequences
+T|Select from array of {2; 3; 4; 6; 8; 10 or more}|Memilih benda yang tepat dari {} pilihan
+T|Select from a messy array|Memilih benda yang tepat dari pilihan yang tidak tersusun rapi
+T|Select from a scene or book|Menunjuk benda yang disebutkan pada gambar besar atau buku
+T|Select 2 items in sequence|Mengambil dua benda yang disebutkan secara berurutan
+T|Select 3 items in sequence|Mengambil tiga benda yang disebutkan secara berurutan
+
+== Receptive by Feature, Function, Class | #2B6CB0
+# Function
+T|Select item by function|Menunjuk benda berdasarkan kegunaannya
+T|Select item by function from array of 8|Memilih benda sesuai kegunaan dari delapan pilihan
+T|Select item by who uses it|Menunjuk benda berdasarkan siapa yang memakainya
+T|Select item needed for an activity|Menunjuk benda yang diperlukan untuk suatu kegiatan
+# Feature
+T|Select item by feature|Menunjuk benda berdasarkan cirinya
+T|Select item by 2 features|Menunjuk benda berdasarkan dua ciri sekaligus
+T|Select item given a sound it makes|Menunjuk benda berdasarkan bunyinya
+T|Select item by what it is made of|Menunjuk benda berdasarkan bahan pembuatnya
+T|Select item by its parts|Menunjuk benda berdasarkan bagian yang dimilikinya
+# Class
+T|Select item by class|Menunjuk benda berdasarkan kelompoknya
+T|Select multiple items in a class|Menunjuk beberapa benda dari satu kelompok
+T|Select item that does not belong|Menunjuk benda yang tidak termasuk kelompoknya
+T|Select items of class: {animals/hewan; food/makanan; clothing/pakaian; vehicles/kendaraan; furniture/perabot; toys/mainan}|Menunjuk semua benda dalam kelompok {}
+# Associations
+T|Select item that goes with another|Menunjuk benda yang berpasangan, misalnya sepatu dengan kaus kaki
+T|Select item by where it is found|Menunjuk benda berdasarkan tempat biasanya ditemukan
+T|Select item from a fill-in statement|Menunjuk benda untuk melengkapi kalimat, misalnya "kamu tidur di ..."
+T|Select item from a WH question|Menunjuk benda sebagai jawaban dari pertanyaan
+
+== Echoic | #DD6B20
+# Sounds
+T|Echo vowel sound: {a; i; u; e; o}|Menirukan bunyi vokal "{}"
+T|Echo early consonant sound: {m; p; b; n; t; d; h; w}|Menirukan bunyi konsonan "{}"
+T|Echo later consonant sound: {k; g; s; l; r; j; c; ng}|Menirukan bunyi konsonan "{}"
+# Syllables and words
+T|Echo consonant-vowel syllables|Menirukan suku kata sederhana
+T|Echo reduplicated syllables|Menirukan suku kata berulang, misalnya "mama"
+T|Echo {1-syllable/satu suku kata; 2-syllable/dua suku kata; 3-syllable/tiga suku kata; 4-syllable/empat suku kata} words|Menirukan kata {}
+T|Echo words with final consonant|Menirukan kata dengan konsonan di akhir
+T|Echo words with consonant blends|Menirukan kata dengan gabungan konsonan
+# Phrases and sentences
+T|Echo {2-word/dua kata; 3-word/tiga kata; 4-word/empat kata} phrases|Menirukan gabungan {}
+T|Echo short sentences|Menirukan kalimat pendek
+T|Echo number sequences|Menirukan deretan angka
+# Voice quality
+T|Echo with correct volume|Menirukan dengan suara keras atau pelan sesuai contoh
+T|Echo with correct intonation|Menirukan dengan nada bicara sesuai contoh
+T|Echo with correct speed|Menirukan dengan kecepatan bicara sesuai contoh
+
+== Imitation | #D69E2E
+# With objects
+T|Imitate actions with objects|Menirukan gerakan menggunakan benda
+T|Imitate action with object: {bang a drum/memukul drum; push a car/mendorong mobil; stack a block/menumpuk balok; shake a rattle/menggoyang mainan; put in container/memasukkan ke wadah; roll a ball/menggelindingkan bola; brush hair/menyisir; drink from cup/minum dari gelas}|Menirukan gerakan {}
+T|Imitate 2 actions with the same object|Menirukan dua gerakan berbeda dengan benda yang sama
+# Gross motor
+T|Imitate gross motor actions|Menirukan gerakan tubuh besar
+T|Imitate gross motor action: {clap hands/tepuk tangan; raise arms/angkat tangan; stomp feet/hentak kaki; tap table/ketuk meja; wave/lambaikan tangan; touch head/pegang kepala; jump/lompat; turn around/berputar; touch toes/pegang jari kaki; march/berbaris di tempat}|Menirukan gerakan {}
+# Fine motor and face
+T|Imitate fine motor actions|Menirukan gerakan jari dan tangan
+T|Imitate fine motor action: {point/menunjuk; thumbs up/jempol; open and close hands/buka tutup tangan; wiggle fingers/gerakkan jari; pinch/menjumput}|Menirukan gerakan {}
+T|Imitate oral motor movements|Menirukan gerakan mulut
+T|Imitate oral motor movement: {open mouth/buka mulut; stick out tongue/julurkan lidah; blow/meniup; kiss/mencium; puff cheeks/gembungkan pipi; smile/tersenyum}|Menirukan gerakan {}
+T|Imitate facial expressions|Menirukan ekspresi wajah
+# Sequences
+T|Imitate 2-step action sequence|Menirukan dua gerakan berurutan
+T|Imitate 3-step action sequence|Menirukan tiga gerakan berurutan
+T|Imitate speed of action|Menirukan gerakan cepat atau lambat sesuai contoh
+T|Delayed imitation|Menirukan gerakan setelah jeda waktu
+# Generalized imitation
+T|Imitate actions from video|Menirukan gerakan dari video
+T|Imitate peers|Menirukan gerakan teman sebaya
+T|Imitate actions in songs|Menirukan gerakan dalam lagu
+T|Imitate block designs|Menirukan susunan balok
+T|Imitate drawing strokes|Menirukan goresan garis
+T|Imitate novel actions on first try|Menirukan gerakan baru pada percobaan pertama
+
+== Visual Perceptual & Matching | #3182CE
+# Matching
+T|Match identical objects|Mencocokkan benda yang sama persis
+T|Match identical pictures|Mencocokkan gambar yang sama persis
+T|Match object to picture|Mencocokkan benda dengan gambarnya
+T|Match picture to object|Mencocokkan gambar dengan bendanya
+T|Match non-identical objects|Mencocokkan benda yang sejenis tetapi tidak sama persis
+T|Match non-identical pictures|Mencocokkan gambar yang sejenis tetapi tidak sama persis
+T|Match {colors/warna; shapes/bentuk; letters/huruf; numbers/angka; sizes/ukuran}|Mencocokkan {}
+T|Match associated items|Mencocokkan benda yang berhubungan
+T|Match from array of {3; 6; 10}|Mencocokkan dari {} pilihan
+# Sorting
+T|Sort by {color/warna; shape/bentuk; size/ukuran; category/jenis; function/kegunaan}|Mengelompokkan benda berdasarkan {}
+T|Sort by 2 attributes|Mengelompokkan benda berdasarkan dua sifat
+# Puzzles and building
+T|Complete inset puzzle|Menyelesaikan puzzle tempel
+T|Complete interlocking puzzle of {4; 8; 12; 24} pieces|Menyelesaikan puzzle sambung {} keping
+T|Copy block design from model|Menyusun balok sesuai contoh
+T|Copy block design from picture|Menyusun balok sesuai gambar
+T|Complete shape sorter|Memasukkan bentuk ke lubang yang sesuai
+T|Stack rings or cups by size|Menyusun cincin atau gelas sesuai ukuran
+# Patterns and sequences
+T|Continue a pattern ({AB; ABC; AAB; ABB})|Melanjutkan pola {}
+T|Sequence by size|Mengurutkan benda dari kecil ke besar
+T|Sequence picture story of {3; 4; 5} cards|Mengurutkan {} gambar cerita
+# Visual attention
+T|Find hidden picture|Menemukan gambar tersembunyi dalam gambar besar
+T|Find the difference between 2 pictures|Menemukan perbedaan pada dua gambar
+T|Complete a maze|Menyelesaikan labirin sederhana
+T|Track a moving object|Mengikuti benda bergerak dengan mata
+
+== Play Skills | #F7941D
+# Independent play
+D:300|Independent play with toys|Bermain sendiri dengan mainan selama waktu tertentu
+P|Functional play with toys|Memainkan mainan sesuai fungsinya
+P|Cause-and-effect toy play|Memainkan mainan sebab-akibat
+P|Construction play|Bermain menyusun atau membangun
+P|Play with {blocks/balok; cars and vehicles/mobil-mobilan; dolls or figures/boneka; puzzles/puzzle; play dough/plastisin; art materials/alat menggambar; books/buku; musical toys/mainan musik; sand or water/pasir atau air}|Bermain dengan {} secara tepat
+P|Try a new toy or activity|Mau mencoba mainan atau kegiatan baru
+P|Choose a play activity independently|Memilih kegiatan bermain sendiri
+# Pretend play
+P|Pretend play with self|Bermain pura-pura pada diri sendiri, misalnya pura-pura minum
+P|Pretend play with doll or figure|Bermain pura-pura dengan boneka
+P|Pretend play sequence of 3 actions|Bermain pura-pura dengan tiga langkah berurutan
+P|Pretend one object is another|Menggunakan satu benda sebagai benda lain saat bermain pura-pura
+P|Role play: {doctor/dokter; shop/jual beli; cooking/masak-masakan; school/sekolah-sekolahan; family/keluarga; driver/sopir}|Bermain peran {}
+# Play with peers
+P|Parallel play near peers|Bermain di dekat teman dengan mainan serupa
+P|Cooperative play with peer|Bermain bersama teman dengan tujuan yang sama
+P|Share toys with peer|Berbagi mainan dengan teman
+P|Initiate play with peer|Mengajak teman bermain
+P|Respond to peer's invitation to play|Menerima ajakan bermain dari teman
+P|Stay in play with peer for 5 minutes|Bertahan bermain bersama teman selama lima menit
+# Games with rules
+P|Turn-taking in a game|Bergiliran dalam permainan
+P|Play simple board game|Memainkan permainan papan sederhana
+P|Play card matching game|Memainkan permainan mencocokkan kartu
+P|Follow rules of a game|Mengikuti aturan permainan
+P|Win and lose appropriately|Menerima menang dan kalah dengan tenang
+P|Play {hide and seek/petak umpet; tag/kejar-kejaran; ball games/permainan bola; musical chairs/kursi musik; follow the leader/ikuti pemimpin}|Memainkan {} bersama orang lain
+# Outdoor play
+P|Play outdoor playground equipment|Bermain dengan peralatan taman bermain
+P|Take turns on playground equipment|Bergiliran memakai peralatan taman bermain
+
+== Social Skills | #805AD5
+# Greetings and manners
+P|Respond to greetings|Membalas sapaan
+P|Initiate greetings|Menyapa lebih dulu
+P|Say goodbye|Mengucapkan sampai jumpa
+P|Say please and thank you|Mengucapkan tolong dan terima kasih
+P|Say sorry|Meminta maaf pada situasi yang tepat
+P|Say excuse me|Mengucapkan permisi
+P|Introduce self|Memperkenalkan diri
+# Attending to others
+P|Eye contact when addressed|Melihat lawan bicara saat diajak bicara
+P|Respect personal space|Menjaga jarak yang nyaman dengan orang lain
+P|Use appropriate voice volume|Menggunakan suara dengan keras-pelan yang sesuai
+P|Listen without interrupting|Mendengarkan tanpa memotong
+# Sharing and turn-taking
+P|Share when asked|Berbagi saat diminta
+P|Offer item to others|Menawarkan sesuatu kepada orang lain
+P|Wait for turn|Menunggu giliran
+P|Give up a turn when asked|Memberikan giliran saat diminta
+# Interacting with peers
+P|Join an ongoing activity|Bergabung dalam kegiatan yang sedang berlangsung
+P|Respond to peer's initiation|Merespons ajakan teman
+P|Ask a peer for help|Meminta bantuan kepada teman
+P|Offer help to others|Menawarkan bantuan kepada orang lain
+P|Follow peer's lead in play|Mengikuti ide teman saat bermain
+P|Suggest an idea to a peer|Mengusulkan ide kepada teman
+P|Negotiate or compromise with peer|Mencari jalan tengah saat berbeda keinginan dengan teman
+P|Give a compliment|Memberi pujian kepada orang lain
+P|Accept a compliment|Menerima pujian dengan tepat
+F+:5|Social initiations per session|Jumlah ajakan sosial yang dimulai sendiri dalam satu sesi
+# Handling conflict
+P|Respond to teasing appropriately|Merespons ejekan dengan cara yang tepat
+P|Tell an adult about a problem|Melapor kepada orang dewasa saat ada masalah
+P|Say 'stop' to a peer appropriately|Meminta teman berhenti dengan cara yang tepat
+P|Accept a peer saying 'no'|Menerima saat teman menolak
+# Group belonging
+P|Work with a partner on a task|Mengerjakan tugas bersama satu teman
+P|Cheer for or encourage others|Menyemangati orang lain
+P|Notice when someone needs help|Menyadari saat orang lain membutuhkan bantuan
+
+== Joint Attention | #00A3C4
+# Responding
+T|Follow a point|Melihat ke arah yang ditunjuk orang lain
+T|Follow eye gaze|Melihat ke arah pandangan orang lain
+P|Respond to 'look'|Melihat saat diminta melihat
+T|Look at a shown object then at the person|Melihat benda yang diperlihatkan lalu melihat orangnya
+# Initiating
+P|Point to request|Menunjuk untuk meminta
+P|Point to show|Menunjuk untuk memperlihatkan sesuatu
+P|Show object to adult|Memperlihatkan benda kepada orang dewasa
+P|Give object to share interest|Memberikan benda untuk berbagi rasa senang
+P|Alternate gaze between object and person|Melihat bergantian antara benda dan orang
+P|Comment on an object or event|Berkomentar tentang benda atau kejadian
+P|Bring an adult to something interesting|Mengajak orang dewasa melihat sesuatu yang menarik
+F+:5|Spontaneous joint attention bids|Jumlah ajakan berbagi perhatian yang muncul sendiri
+# Shared activities
+D:180|Engage in a shared activity|Terlibat dalam kegiatan bersama selama waktu tertentu
+P|Share enjoyment with a smile or laugh|Berbagi rasa senang dengan senyum atau tawa
+P|Take turns in a back-and-forth routine|Bergantian dalam permainan timbal balik
+
+== Emotions | #D53F8C
+# Recognizing emotions
+T|Identify emotion in pictures: {happy/senang; sad/sedih; angry/marah; scared/takut; surprised/terkejut; tired/lelah; sick/sakit; excited/bersemangat}|Menunjuk gambar perasaan {}
+T|Label emotion in pictures: {happy/senang; sad/sedih; angry/marah; scared/takut; surprised/terkejut; tired/lelah}|Menyebut perasaan {} pada gambar
+T|Label emotions from tone of voice|Mengenali perasaan dari nada suara
+T|Label emotions from body language|Mengenali perasaan dari bahasa tubuh
+T|Identify intensity of emotion|Membedakan perasaan sedikit dan sangat
+# Own emotions
+T|Label own emotions|Menyebut perasaannya sendiri
+P|Express emotions with words|Menyampaikan perasaan dengan kata-kata
+T|Tell what makes self feel {happy/senang; sad/sedih; angry/marah; scared/takut}|Menyebut hal yang membuatnya {}
+# Causes and situations
+T|Identify cause of an emotion|Menyebut penyebab suatu perasaan
+T|Match emotion to situation|Mencocokkan perasaan dengan situasi
+T|Predict how others feel|Memperkirakan perasaan orang lain pada suatu situasi
+# Empathy and perspective
+P|Show empathy to others|Menunjukkan kepedulian saat orang lain sedih atau sakit
+P|Comfort a peer|Menghibur teman yang sedih
+T|Understand others can think differently|Memahami orang lain bisa punya pikiran berbeda
+T|Identify what others can see|Memahami apa yang bisa dan tidak bisa dilihat orang lain
+T|Identify what others know|Memahami apa yang diketahui dan tidak diketahui orang lain
+T|False-belief task|Memahami orang lain bisa punya anggapan yang keliru
+
+== Coping & Self-Regulation | #2C7A7B
+# Calming strategies
+P|Request a break when upset|Meminta istirahat saat mulai kesal
+P|Use a calming strategy|Menggunakan cara menenangkan diri yang sudah diajarkan
+P|Take deep breaths when prompted|Menarik napas dalam saat diingatkan
+P|Go to a calm corner|Pergi ke pojok tenang saat perlu
+P|Count to 10 when upset|Berhitung sampai sepuluh saat kesal
+P|Identify own level of arousal|Mengenali apakah dirinya tenang, gelisah, atau sangat kesal
+P|Choose a calming tool|Memilih alat bantu untuk menenangkan diri
+# Waiting
+D:{10; 30; 60; 180; 300}|Wait for a preferred item|Menunggu benda yang disukai selama {} detik
+P|Tolerate being told to wait|Menerima saat diminta menunggu
+P|Wait without touching materials|Menunggu tanpa memegang bahan kegiatan
+# Accepting no and change
+P|Accept 'no'|Menerima jawaban "tidak" dengan tenang
+P|Accept changes in routine|Menerima perubahan jadwal atau kebiasaan
+P|Transition from preferred to non-preferred activity|Berpindah dari kegiatan yang disukai ke yang kurang disukai
+P|Give up a preferred item when asked|Menyerahkan benda yang disukai saat diminta
+P|Accept an unexpected interruption|Menerima gangguan yang tidak terduga
+# Tolerating discomfort
+P|Tolerate {losing a game/kalah dalam permainan; correction/dikoreksi; non-preferred sounds/suara yang kurang disukai; crowded places/tempat ramai; messy hands/tangan kotor; new foods on the plate/makanan baru di piring; being near peers/berada dekat teman; mistakes/membuat kesalahan}|Menerima saat {}
+# Problem solving
+P|Ask for help instead of giving up|Meminta bantuan saat kesulitan, bukan menyerah
+P|Try again after a mistake|Mencoba lagi setelah salah
+P|Tell an adult how they feel|Menyampaikan perasaannya kepada orang dewasa
+
+== Attending & Learning Readiness | #4A5568
+# Sitting and readiness
+D:{30; 60; 180; 300; 600}|Sit at table|Duduk di kursi selama {} detik
+D:{60; 120; 300}|Sit in a group|Duduk bersama kelompok selama {} detik
+T|Hands ready|Menyiapkan tangan sebelum kegiatan dimulai
+T|Feet on floor and body still|Duduk dengan kaki di lantai dan tubuh tenang
+# Looking and scanning
+T|Look at materials|Melihat bahan belajar yang ditunjukkan
+T|Scan an array before responding|Melihat semua pilihan sebelum menjawab
+T|Look at the teacher when name is called|Melihat guru saat namanya dipanggil
+P|Attend to a speaker in a group|Memperhatikan orang yang berbicara di depan kelompok
+# Working
+D:{60; 180; 300; 600}|Work independently on a task|Mengerjakan tugas sendiri selama {} detik
+P|Complete a task before requesting reinforcer|Menyelesaikan tugas sebelum meminta hadiah
+L:5|Respond promptly to instruction|Merespons perintah dengan cepat
+P|Complete {1; 2; 3; 5} tasks in a row|Menyelesaikan {} tugas berturut-turut
+# Schedules and tokens
+P|Follow a visual schedule|Mengikuti jadwal bergambar
+P|Follow a token board|Bekerja menggunakan papan token
+P|Follow a first-then board|Mengikuti papan "pertama lalu kemudian"
+# Transitions and materials
+P|Stay with the group during transitions|Tetap bersama kelompok saat berpindah kegiatan
+P|Put materials away when finished|Merapikan bahan setelah selesai
+P|Come to the table when called|Datang ke meja saat dipanggil
+
+== Conversation Skills | #6B46C1
+# Answering and asking
+P|Answer a social question|Menjawab pertanyaan sosial sederhana
+P|Ask a reciprocal question|Bertanya balik kepada lawan bicara
+P|Ask a follow-up question|Mengajukan pertanyaan lanjutan
+P|Ask for clarification|Bertanya saat tidak mengerti
+# Staying on topic
+P|Make an on-topic comment|Memberi komentar yang sesuai topik
+P|Maintain a topic for {2; 3; 5} exchanges|Mempertahankan topik selama {} kali bergantian bicara
+P|Change topic appropriately|Mengganti topik dengan cara yang tepat
+P|Talk about others' interests|Membicarakan hal yang disukai orang lain
+# Starting and ending
+P|Start a conversation|Memulai percakapan
+P|End a conversation|Mengakhiri percakapan dengan sopan
+P|Join a conversation|Bergabung dalam percakapan yang sedang berlangsung
+# Conversation manners
+P|Take turns talking|Bergantian berbicara tanpa memotong
+P|Repair when not understood|Mengulang atau memperjelas saat lawan bicara tidak mengerti
+P|Use conversational fillers and acknowledgements|Memberi tanggapan singkat saat mendengarkan, misalnya "oh ya"
+P|Stay at an appropriate distance while talking|Menjaga jarak yang sesuai saat berbicara
+# Telling
+P|Tell a short personal story|Menceritakan pengalaman pribadi secara singkat
+P|Tell about own day|Menceritakan kegiatannya hari ini
+P|Talk on the phone or video call|Berbicara lewat telepon atau panggilan video
+
+== Pre-Academic: Reading | #C05621
+# Letters
+T|Match letters|Mencocokkan huruf yang sama
+T|Select uppercase letters {A-E; F-J; K-O; P-T; U-Z}|Menunjuk huruf besar {} yang disebutkan
+T|Select lowercase letters {a-e; f-j; k-o; p-t; u-z}|Menunjuk huruf kecil {} yang disebutkan
+T|Label uppercase letters {A-E; F-J; K-O; P-T; U-Z}|Menyebut nama huruf besar {}
+T|Label lowercase letters {a-e; f-j; k-o; p-t; u-z}|Menyebut nama huruf kecil {}
+T|Match uppercase to lowercase letters|Mencocokkan huruf besar dengan huruf kecil
+T|Sequence the alphabet|Mengurutkan abjad
+# Sounds
+T|Letter sounds|Menyebut bunyi huruf
+T|Identify first sound of a word|Menyebut bunyi awal sebuah kata
+T|Identify last sound of a word|Menyebut bunyi akhir sebuah kata
+T|Identify rhyming words|Mengenali kata yang berima
+T|Clap syllables in a word|Menepuk jumlah suku kata dalam sebuah kata
+# Words
+T|Read syllables|Membaca suku kata
+T|Read {2-syllable/dua suku kata; 3-syllable/tiga suku kata} words|Membaca kata {}
+T|Read own name|Membaca namanya sendiri
+T|Match word to picture|Mencocokkan kata dengan gambar
+T|Recognize common signs and labels|Mengenali tulisan umum seperti keluar, masuk, toilet
+T|Read names of family and classmates|Membaca nama keluarga dan teman sekelas
+# Sentences and comprehension
+T|Read simple sentences|Membaca kalimat sederhana
+T|Answer questions about a read sentence|Menjawab pertanyaan tentang kalimat yang dibaca
+T|Follow a written instruction|Mengikuti perintah tertulis
+T|Read a short paragraph|Membaca paragraf pendek
+# Book skills
+P|Hold a book and turn pages|Memegang buku dan membalik halaman
+P|Point to words while being read to|Menunjuk kata saat dibacakan
+D:300|Attend to a story being read|Memperhatikan cerita yang dibacakan
+
+== Pre-Academic: Math | #2F855A
+# Counting
+T|Rote count 1-{5; 10; 20; 50; 100}|Berhitung 1 sampai {}
+T|Count objects 1-{3; 5; 10; 20}|Menghitung benda sampai {}
+T|Give a specified number of items 1-{3; 5; 10}|Memberikan benda sejumlah yang diminta, sampai {}
+T|Count backwards from 10|Berhitung mundur dari 10
+T|Count by 2s, 5s, and 10s|Berhitung loncat 2, 5, dan 10
+# Numerals
+T|Select numerals {1-5; 6-10; 11-20}|Menunjuk angka {} yang disebutkan
+T|Label numerals {1-5; 6-10; 11-20; 21-50}|Menyebut nama angka {}
+T|Match numeral to quantity|Mencocokkan angka dengan jumlah benda
+T|Sequence numerals 1-{10; 20}|Mengurutkan angka 1 sampai {}
+T|Identify the missing number in a sequence|Menyebut angka yang hilang dalam urutan
+# Comparing
+T|Identify more and less|Menunjuk mana yang lebih banyak dan lebih sedikit
+T|Identify same amount|Menunjuk jumlah yang sama
+T|Identify first, next, last|Menunjuk urutan pertama, berikutnya, dan terakhir
+T|Identify bigger and smaller number|Menunjuk angka yang lebih besar dan lebih kecil
+# Operations
+T|Simple addition with objects|Menjumlah menggunakan benda
+T|Simple subtraction with objects|Mengurang menggunakan benda
+T|Addition facts to 10|Menjumlah sampai 10
+T|Subtraction facts within 10|Mengurang dalam 10
+# Money, time, measurement
+T|Identify coins and notes|Mengenali uang logam dan uang kertas
+T|Count money to buy an item|Menghitung uang untuk membeli barang
+T|Tell time to the hour|Membaca jam tepat
+T|Tell time to the half hour|Membaca jam setengah
+T|Identify parts of the day|Menyebut pagi, siang, sore, dan malam
+T|Identify today, yesterday, tomorrow|Menyebut hari ini, kemarin, dan besok
+T|Compare length and weight|Membandingkan panjang dan berat benda
+
+== Writing & Fine Motor | #B7791F
+# Grasp and hand strength
+P|Tripod pencil grasp|Memegang pensil dengan tiga jari
+P|Pincer grasp for small objects|Menjumput benda kecil dengan ibu jari dan telunjuk
+P|Squeeze and roll play dough|Meremas dan menggulung plastisin
+P|Use tongs or tweezers|Menggunakan penjepit
+P|Open and close containers|Membuka dan menutup wadah
+P|Turn a knob or twist a lid|Memutar kenop atau tutup
+# Pre-writing strokes
+T|Imitate stroke: {vertical line/garis tegak; horizontal line/garis mendatar; circle/lingkaran; cross/tanda tambah; diagonal line/garis miring; square/persegi; triangle/segitiga}|Menirukan goresan {}
+T|Trace straight lines|Menebalkan garis lurus
+T|Trace curved lines|Menebalkan garis lengkung
+T|Connect dots|Menghubungkan titik-titik
+# Letters and numbers
+T|Trace letters|Menebalkan huruf
+T|Copy letters|Menyalin huruf
+T|Write letters from dictation|Menulis huruf yang disebutkan
+T|Write own name|Menulis namanya sendiri
+T|Copy numerals 1-10|Menyalin angka 1 sampai 10
+T|Copy simple words|Menyalin kata sederhana
+T|Write on a line|Menulis di atas garis
+# Drawing and coloring
+T|Color within lines|Mewarnai di dalam garis
+T|Copy basic shapes|Menyalin bentuk dasar
+T|Draw a person with 6 parts|Menggambar orang dengan enam bagian tubuh
+T|Draw a simple picture from a model|Menggambar gambar sederhana sesuai contoh
+# Scissors and craft
+P|Snip with scissors|Menggunting potongan pendek
+P|Cut along a straight line|Menggunting mengikuti garis lurus
+P|Cut along a curved line|Menggunting mengikuti garis lengkung
+P|Cut out simple shapes|Menggunting bentuk sederhana
+P|Use glue appropriately|Menggunakan lem dengan tepat
+P|Fold paper in half|Melipat kertas menjadi dua
+# Manipulation
+P|String beads|Meronce manik-manik
+P|Build a tower of 10 blocks|Menyusun menara dari sepuluh balok
+P|Lace a lacing card|Menjahit kartu berlubang dengan tali
+P|Put coins in a slot|Memasukkan koin ke celah
+
+== Gross Motor | #276749
+# Balance
+P|Stand on one foot for 5 seconds|Berdiri satu kaki selama lima detik
+P|Walk on a line or balance beam|Berjalan di atas garis atau papan titian
+P|Walk backwards|Berjalan mundur
+P|Walk on tiptoes|Berjalan jinjit
+# Jumping and hopping
+P|Jump with two feet|Melompat dengan dua kaki
+P|Jump over an obstacle|Melompati rintangan
+P|Jump down from a low step|Melompat turun dari pijakan rendah
+P|Hop on one foot|Melompat dengan satu kaki
+P|Gallop and skip|Berlari kuda dan melompat-lompat
+# Ball skills
+P|Catch a ball with two hands|Menangkap bola dengan dua tangan
+P|Throw a ball overhand|Melempar bola dari atas
+P|Throw a ball at a target|Melempar bola ke sasaran
+P|Kick a rolling ball|Menendang bola yang bergulir
+P|Bounce and catch a ball|Memantulkan dan menangkap bola
+P|Roll a ball back and forth|Menggelindingkan bola bolak-balik
+# Mobility and strength
+P|Walk up and down stairs alternating feet|Naik turun tangga dengan kaki bergantian
+P|Run and stop on signal|Berlari dan berhenti saat diberi tanda
+P|Pedal a tricycle|Mengayuh sepeda roda tiga
+P|Climb playground equipment|Memanjat peralatan taman bermain
+P|Carry an object while walking|Membawa benda sambil berjalan
+# Motor planning
+P|Complete an obstacle course|Menyelesaikan lintasan rintangan
+P|Imitate animal walks|Menirukan cara berjalan hewan
+P|Follow movement directions in a song|Mengikuti gerakan dalam lagu
+
+== Self-Help: Dressing | #975A16
+# Undressing
+P|Take off {shoes/sepatu; socks/kaus kaki; pants/celana; shirt/baju; jacket/jaket; hat/topi}|Melepas {}
+# Dressing
+P|Put on {shoes/sepatu; socks/kaus kaki; pants/celana; shirt/baju; jacket/jaket; hat/topi; underwear/pakaian dalam}|Memakai {}
+P|Put shoes on the correct feet|Memakai sepatu pada kaki yang benar
+P|Identify front and back of clothing|Membedakan bagian depan dan belakang pakaian
+P|Turn clothing right side out|Membalik pakaian yang terbalik
+# Fasteners
+P|Unbutton|Membuka kancing
+P|Button|Memasang kancing
+P|Zip and unzip|Membuka dan menutup resleting
+P|Start a zipper|Memasang ujung resleting
+P|Fasten velcro or buckle|Memasang perekat atau gesper
+P|Tie shoelaces|Mengikat tali sepatu
+P|Snap fasteners|Memasang kancing jepret
+# Caring for clothes
+P|Put dirty clothes in hamper|Menaruh pakaian kotor di keranjang
+P|Hang up a jacket or bag|Menggantung jaket atau tas
+P|Fold simple clothing|Melipat pakaian sederhana
+P|Choose clothes for the weather|Memilih pakaian sesuai cuaca
+P|Dress self completely|Berpakaian lengkap sendiri
+
+== Self-Help: Toileting | #9C4221
+# Sitting and readiness
+P|Sit on toilet when prompted|Duduk di toilet saat diminta
+D:{30; 60; 120}|Remain seated on toilet|Tetap duduk di toilet selama {} detik
+P|Enter the bathroom without resistance|Masuk ke kamar mandi tanpa menolak
+P|Indicate wet or soiled diaper|Memberi tahu saat popok basah atau kotor
+# Voiding
+P|Urinate in toilet|Buang air kecil di toilet
+P|Bowel movement in toilet|Buang air besar di toilet
+P|Request to use the toilet|Meminta ke toilet saat perlu
+P|Use toilet on a schedule|Ke toilet sesuai jadwal
+F|Toileting accidents|Jumlah kejadian mengompol atau buang air di celana
+P|Stay dry between scheduled toilet visits|Tetap kering di antara jadwal ke toilet
+# Toileting routine steps
+P|Toileting routine: {pull pants down/menurunkan celana; sit on toilet/duduk di toilet; wipe/membersihkan diri; pull pants up/menaikkan celana; flush/menyiram; wash hands/mencuci tangan}|Langkah ke toilet: {}
+# Independence
+P|Use toilet in community settings|Menggunakan toilet di tempat umum
+P|Close the door for privacy|Menutup pintu untuk privasi
+P|Complete toileting routine independently|Menyelesaikan seluruh rutinitas ke toilet sendiri
+P|Stay dry at night|Tetap kering saat tidur malam
+
+== Self-Help: Eating | #C53030
+# Utensils and drinking
+P|Eat with a spoon|Makan dengan sendok
+P|Eat with a fork|Makan dengan garpu
+P|Eat with spoon and fork together|Makan dengan sendok dan garpu bersamaan
+P|Drink from an open cup|Minum dari gelas terbuka
+P|Drink from a straw|Minum dengan sedotan
+P|Pour a drink|Menuang minuman
+P|Spread with a knife|Mengoles dengan pisau
+# Mealtime behavior
+D:{120; 300; 600; 900}|Remain seated during meals|Tetap duduk selama makan, {} detik
+P|Chew with mouth closed|Mengunyah dengan mulut tertutup
+P|Take appropriate bite size|Mengambil suapan dengan ukuran yang pas
+P|Use a napkin|Menggunakan tisu atau serbet
+P|Eat at an appropriate pace|Makan dengan kecepatan yang sesuai
+P|Keep food on the plate|Menjaga makanan tetap di piring
+# Food acceptance
+P|Tolerate new food on the plate|Menerima makanan baru di piringnya
+P|Touch or smell a new food|Menyentuh atau mencium makanan baru
+P|Try a new food|Mau mencoba makanan baru
+F+:{1; 3; 5; 10}|Bites of non-preferred food accepted|Menerima {} suapan makanan yang kurang disukai
+P|Eat a variety of textures|Makan makanan dengan tekstur yang beragam
+# Mealtime independence
+P|Open food packaging|Membuka kemasan makanan
+P|Open own lunch box and bottle|Membuka kotak bekal dan botol minum sendiri
+P|Clear own plate after eating|Membereskan piring setelah makan
+P|Set the table|Menata meja makan
+P|Prepare a simple snack|Menyiapkan camilan sederhana
+P|Wash hands before eating|Mencuci tangan sebelum makan
+
+== Hygiene & Grooming | #0987A0
+# Handwashing
+P|Wash hands|Mencuci tangan
+P|Handwashing step: {turn on tap/membuka keran; wet hands/membasahi tangan; get soap/mengambil sabun; rub hands/menggosok tangan; rinse/membilas; turn off tap/menutup keran; dry hands/mengeringkan tangan}|Langkah cuci tangan: {}
+# Teeth
+P|Brush teeth|Menggosok gigi
+P|Tolerate tooth brushing|Menerima saat giginya digosok
+P|Toothbrushing step: {put toothpaste on brush/menaruh pasta gigi; brush front teeth/menggosok gigi depan; brush back teeth/menggosok gigi belakang; spit/membuang busa; rinse mouth/berkumur; rinse brush/membilas sikat}|Langkah gosok gigi: {}
+# Face, hair, nails
+P|Wash face|Mencuci muka
+P|Comb or brush hair|Menyisir rambut
+P|Tolerate {haircut/potong rambut; nail trimming/potong kuku; hair washing/keramas; ear cleaning/membersihkan telinga; face wiping/mengelap wajah}|Menerima saat {}
+# Bathing
+P|Bathe with assistance|Mandi dengan bantuan
+P|Bathe independently|Mandi sendiri
+P|Bathing step: {wet body/membasahi badan; apply soap/memakai sabun; scrub body/menggosok badan; rinse/membilas; dry with towel/mengeringkan dengan handuk}|Langkah mandi: {}
+# Health habits
+P|Blow nose|Membuang ingus
+P|Wipe nose with tissue|Mengelap hidung dengan tisu
+P|Cover mouth when coughing or sneezing|Menutup mulut saat batuk atau bersin
+P|Wear a mask when required|Memakai masker saat diperlukan
+P|Tolerate taking medicine|Menerima saat minum obat
+P|Tolerate a doctor or dentist visit|Menerima saat diperiksa dokter atau dokter gigi
+
+== Classroom Routines & Group Skills | #553C9A
+# Arrival and dismissal
+P|Hang up bag and put away belongings|Menggantung tas dan menyimpan barang
+P|Greet teacher on arrival|Menyapa guru saat datang
+P|Pack bag at the end of the day|Membereskan tas saat pulang
+P|Separate from caregiver calmly|Berpisah dari pengantar dengan tenang
+# Moving with the group
+P|Line up|Berbaris
+P|Walk in line|Berjalan dalam barisan
+P|Transition between activities|Berpindah antar kegiatan dengan tertib
+P|Stay in the assigned area|Tetap berada di area yang ditentukan
+# Group lessons
+D:{120; 300; 600}|Participate in circle time|Mengikuti kegiatan lingkaran selama {} detik
+P|Raise hand to speak|Mengangkat tangan sebelum berbicara
+P|Respond in unison with the group|Menjawab bersama-sama dengan kelompok
+P|Take turns answering in a group|Bergiliran menjawab dalam kelompok
+P|Sing and do actions with the group|Bernyanyi dan bergerak bersama kelompok
+# Working in class
+P|Get materials needed for a task|Mengambil alat yang diperlukan untuk tugas
+P|Work alongside peers at a table|Bekerja di meja bersama teman
+P|Follow classroom rules|Mengikuti aturan kelas
+P|Ask teacher for help|Meminta bantuan kepada guru
+P|Complete a worksheet independently|Menyelesaikan lembar kerja sendiri
+P|Hand in finished work|Mengumpulkan tugas yang sudah selesai
+# Cleaning up
+P|Clean up after an activity|Merapikan setelah kegiatan
+P|Throw rubbish in the bin|Membuang sampah pada tempatnya
+P|Do a classroom job|Mengerjakan tugas piket kelas
+
+== Safety & Community | #C53030
+# Road and movement safety
+T|Stop at the curb|Berhenti di tepi jalan
+P|Hold hands in the community|Bergandengan saat di tempat umum
+P|Walk beside an adult without holding hands|Berjalan di samping orang dewasa tanpa dipegang
+T|Respond to 'stop' when moving|Berhenti saat diminta ketika sedang berjalan atau berlari
+P|Look both ways before crossing|Melihat kanan dan kiri sebelum menyeberang
+P|Wear a seatbelt|Memakai sabuk pengaman
+P|Wear a helmet when riding|Memakai helm saat berkendara
+F|Elopement in community|Jumlah kejadian lari menjauh di tempat umum
+# Danger awareness
+T|Identify dangerous objects|Mengenali benda berbahaya
+T|Identify hot and sharp items|Mengenali benda panas dan tajam
+T|Identify safe and unsafe actions|Membedakan tindakan yang aman dan tidak aman
+T|Identify things not to eat or drink|Mengenali benda yang tidak boleh dimakan atau diminum
+# Personal safety
+T|State what to do when lost|Menyebut apa yang dilakukan saat tersesat
+T|State parent's phone number|Menyebut nomor telepon orang tua
+T|Identify safe and unsafe strangers|Membedakan orang yang aman dan tidak aman didekati
+T|Identify body parts that are private|Mengenali bagian tubuh yang bersifat pribadi
+P|Say 'no' to unsafe touch|Menolak sentuhan yang tidak aman
+P|Tell a trusted adult about unsafe events|Melapor kepada orang dewasa yang dipercaya
+# In the community
+P|Stay with the group in public|Tetap bersama rombongan di tempat umum
+P|Wait in a queue|Mengantre
+P|Order at a counter|Memesan di kasir atau konter
+P|Pay for an item|Membayar barang
+P|Behave appropriately in {a shop/toko; a restaurant/rumah makan; a place of worship/tempat ibadah; a clinic/klinik; public transport/kendaraan umum}|Berperilaku tepat saat berada di {}
+P|Push a trolley and find items in a shop|Mendorong troli dan mencari barang di toko
+
+== Executive Function | #4C51BF
+# Starting and finishing
+P|Start a task without prompting|Mulai mengerjakan tugas tanpa diingatkan
+P|Finish a task before starting another|Menyelesaikan satu tugas sebelum pindah ke tugas lain
+P|Return to a task after an interruption|Kembali mengerjakan tugas setelah terganggu
+# Planning and organizing
+P|Plan the steps of a simple task|Menyebut langkah sebelum mengerjakan tugas sederhana
+P|Use a checklist|Menggunakan daftar periksa
+P|Organize own materials|Menata barang miliknya
+P|Gather what is needed before starting|Mengumpulkan yang diperlukan sebelum mulai
+P|Estimate and manage time with a timer|Mengatur waktu menggunakan timer
+# Memory and flexibility
+T|Remember and carry out a delayed instruction|Mengingat dan menjalankan perintah setelah jeda
+T|Recall {2; 3; 4} items after a delay|Mengingat {} benda setelah jeda
+P|Shift to a new rule in a game|Menyesuaikan diri saat aturan permainan berubah
+P|Try a different way when the first does not work|Mencoba cara lain saat cara pertama tidak berhasil
+# Self-monitoring
+P|Check own work|Memeriksa hasil kerjanya sendiri
+P|Solve a simple everyday problem|Menyelesaikan masalah sederhana sehari-hari
+P|Rate own behavior after an activity|Menilai perilakunya sendiri setelah kegiatan
+P|Stop and think before acting|Berhenti dan berpikir sebelum bertindak
+
+== Behavior Reduction | #E53E3E
+# Aggression and self-injury
+F|Aggression toward others|Jumlah kejadian memukul, menendang, atau menggigit orang lain
+F|{Hitting/Memukul; Kicking/Menendang; Biting/Menggigit; Pinching/Mencubit; Scratching/Mencakar; Hair pulling/Menjambak; Pushing/Mendorong}|Jumlah kejadian: {}
+F|Self-injurious behavior|Jumlah kejadian menyakiti diri sendiri
+F|Self-injury: {head hitting/memukul kepala; head banging/membenturkan kepala; self-biting/menggigit diri; self-scratching/mencakar diri}|Jumlah kejadian {}
+# Tantrum and vocal behavior
+F|Tantrum|Jumlah kejadian tantrum
+D-:60|Tantrum duration|Lama tantrum dalam satu sesi
+F|Screaming or yelling|Jumlah kejadian berteriak
+F|Crying without clear cause|Jumlah kejadian menangis tanpa sebab yang jelas
+F|Whining|Jumlah kejadian merengek
+F|Inappropriate language|Jumlah kejadian berkata tidak pantas
+# Property and objects
+F|Property destruction|Jumlah kejadian merusak barang
+F|Throwing objects|Jumlah kejadian melempar benda
+F|Grabbing items from others|Jumlah kejadian merebut barang orang lain
+F|Mouthing non-food items|Jumlah kejadian memasukkan benda bukan makanan ke mulut
+F|Spitting|Jumlah kejadian meludah
+F|Swiping materials off the table|Jumlah kejadian menyapu bahan dari meja
+# Escape and non-compliance
+F|Elopement|Jumlah kejadian lari menjauh dari area kegiatan
+F|Non-compliance|Jumlah perintah yang tidak diikuti
+F|Dropping to the floor|Jumlah kejadian menjatuhkan diri ke lantai
+F|Refusing to transition|Jumlah kejadian menolak berpindah kegiatan
+L:10|Latency to comply with instruction|Waktu yang dibutuhkan sampai mulai mengikuti perintah
+I|Off-task behavior|Seberapa sering anak tidak mengerjakan tugas selama sesi
+I|Out-of-seat behavior|Seberapa sering anak meninggalkan tempat duduk selama sesi
+# Repetitive behavior
+I|Motor stereotypy|Seberapa sering gerakan berulang muncul selama sesi
+I|Vocal stereotypy|Seberapa sering suara berulang muncul selama sesi
+I|Scripting or echolalia|Seberapa sering mengulang ucapan yang tidak sesuai situasi
+F|Repetitive questioning|Jumlah kejadian bertanya hal yang sama berulang-ulang
+# Feeding and toileting behavior
+F|Food refusal|Jumlah kejadian menolak makanan
+F|Food expulsion|Jumlah kejadian memuntahkan atau membuang makanan dari mulut
+F|Leaving the table during meals|Jumlah kejadian meninggalkan meja saat makan

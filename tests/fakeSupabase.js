@@ -11,7 +11,10 @@ let db = {
     { id: "p2", code: "Ic", name: "Incorrect", color: "#A0AEC0", kind: "incorrect", sort_order: 7 },
     { id: "p3", code: "Id", name: "Independent", color: "#805AD5", kind: "independent", sort_order: 8 }],
   behavior_codes: [{ id: "b1", code: "AG", name: "Agresi" }],
-  databank_targets: [], clients: [], client_staff: [], targets: [], phase_lines: [], sessions: [], session_entries: [], abc_records: [], recommendations: [], reports: [],
+  databank_targets: [
+    { id: "d1", title: "Mand for help", curriculum_id: "c1", subcategory: "Requesting actions", method: "trial", simplified_description: "Meminta bantuan", config: { goal_pct: 80, min_trials: 10 }, prompt_codes: [] },
+    { id: "d2", title: "Mand for more", curriculum_id: "c1", subcategory: "Requesting actions", method: "trial", simplified_description: "Meminta tambah", config: { goal_pct: 80, min_trials: 10 }, prompt_codes: [] },
+    { id: "d3", title: "Tact color: red", curriculum_id: "c2", subcategory: "Colors, shapes, sizes", method: "trial", simplified_description: "Menyebut warna merah", config: { goal_pct: 80, min_trials: 10 }, prompt_codes: [] }], clients: [], client_staff: [], targets: [], phase_lines: [], sessions: [], session_entries: [], abc_records: [], recommendations: [], reports: [],
 };
 // Survive a page reload (like a real server would) so reload scenarios can be tested.
 const SS = typeof sessionStorage !== "undefined" ? sessionStorage : null;
