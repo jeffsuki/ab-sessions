@@ -65,22 +65,29 @@ function Databank() {
   }, []);
   const [edit, setEdit] = useState(null);
   const [q, setQ] = useState("");
+  const [curId, setCurId] = useState("");
   const { error, act } = useAction();
   return (
     <div className="card">
       <div className="row spread"><h2>Target databank</h2><button className="btn primary sm" onClick={() => setEdit({})}>+ Target baru</button></div>
       <p className="small muted">Template target yang bisa dipakai ulang untuk klien mana pun. Menambahkannya ke klien membuat salinan; mengubah template tidak mengubah target klien.</p>
-      <input className="input" placeholder="Cari judul…" value={q} onChange={e => setQ(e.target.value)} style={{ marginBottom: 10 }} />
       {error && <div className="err">{error}</div>}
       <Loader state={state}>{d => {
         const cur = Object.fromEntries(d.curricula.map(c => [c.id, c]));
-        const rows = d.targets.filter(t => t.title.toLowerCase().includes(q.toLowerCase()));
+        const rows = d.targets.filter(t => (!curId || t.curriculum_id === curId) && `${t.title} ${t.simplified_description || ""}`.toLowerCase().includes(q.toLowerCase()));
         return (<>
+          <div className="row" style={{ marginBottom: 10 }}>
+            <select className="input" aria-label="Curriculum" style={{ margin: 0, width: "auto", maxWidth: "100%" }} value={curId} onChange={e => setCurId(e.target.value)}>
+              <option value="">Semua curriculum ({d.targets.length})</option>
+              {d.curricula.map(c => <option key={c.id} value={c.id}>{c.name} ({d.targets.filter(t => t.curriculum_id === c.id).length})</option>)}</select>
+            <input className="input grow" style={{ margin: 0 }} placeholder="Cari judul atau deskripsi" value={q} onChange={e => setQ(e.target.value)} />
+            <span className="small muted">{rows.length} target</span>
+          </div>
           {rows.length ? <table className="t">
             <thead><tr><th>Judul</th><th>Curriculum</th><th>Method</th><th /></tr></thead>
             <tbody>{rows.map(t => (
               <tr key={t.id}>
-                <td><b>{t.title}</b><div className="small muted">{t.clinical_description}</div></td>
+                <td><b>{t.title}</b><div className="small muted">{t.simplified_description || t.clinical_description}</div></td>
                 <td>{cur[t.curriculum_id]?.name || "-"}</td><td>{METHODS[t.method]}</td>
                 <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
                   <button className="btn sm" onClick={() => setEdit(t)}>Ubah</button>{" "}

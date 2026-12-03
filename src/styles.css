@@ -180,3 +180,6 @@ table.t tr:last-child td { border-bottom:none; }
 textarea.long, .input.long { min-height:300px; line-height:1.6; font-size:15px; }
 .rail-item.out { opacity:.55; }
 label.f > textarea, textarea.input { font-weight:400; }
+.pick { display:flex; gap:10px; align-items:flex-start; padding:8px 6px; border-radius:10px; cursor:pointer; }
+.pick:hover { background:var(--paper); }
+.pick input { margin-top:4px; }

@@ -10,6 +10,7 @@ function FromDatabank({ ctx, onClose, onDone }) {
   const state = useLoad(() => run(supabase.from("databank_targets").select("*").order("title")), []);
   const [picked, setPicked] = useState(new Set());
   const [q, setQ] = useState("");
+  const [cur, setCur] = useState("");
   const { busy, error, act } = useAction();
   const toggle = id => setPicked(p => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const add = rows => act(async () => {
@@ -21,12 +22,17 @@ function FromDatabank({ ctx, onClose, onDone }) {
   return (
     <Modal wide title="Tambah target dari databank" onClose={onClose}>
       {error && <div className="err">{error}</div>}
-      <input className="input" placeholder="Cari judul…" value={q} onChange={e => setQ(e.target.value)} style={{ marginBottom: 10 }} />
+      <div className="row" style={{ marginBottom: 10 }}>
+        <select className="input" aria-label="Curriculum" style={{ margin: 0, width: "auto", maxWidth: "100%" }} value={cur} onChange={e => setCur(e.target.value)}>
+          <option value="">Semua curriculum</option>{ctx.curricula.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+        <input className="input grow" style={{ margin: 0 }} placeholder="Cari judul" value={q} onChange={e => setQ(e.target.value)} />
+      </div>
       <Loader state={state}>{rows => (<>
         <div style={{ maxHeight: 380, overflowY: "auto", marginBottom: 12 }}>
-          {rows.filter(r => r.title.toLowerCase().includes(q.toLowerCase())).map(r => (
-            <label key={r.id} className="switch" style={{ padding: "6px 0", color: "inherit", fontWeight: 500 }}>
-              <input type="checkbox" checked={picked.has(r.id)} onChange={() => toggle(r.id)} />{r.title} <span className="muted small">· {METHODS[r.method]}</span></label>
+          {rows.filter(r => (!cur || r.curriculum_id === cur) && `${r.title} ${r.simplified_description || ""}`.toLowerCase().includes(q.toLowerCase())).map(r => (
+            <label key={r.id} className="pick">
+              <input type="checkbox" checked={picked.has(r.id)} onChange={() => toggle(r.id)} />
+              <span><b>{r.title}</b><span className="small muted"> {METHODS[r.method]}</span>{r.simplified_description && <span className="small muted" style={{ display: "block" }}>{r.simplified_description}</span>}</span></label>
           ))}
           {!rows.length && <div className="muted">Databank masih kosong. Isi lewat Repository → Databank.</div>}
         </div>
