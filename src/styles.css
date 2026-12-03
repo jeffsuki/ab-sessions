@@ -103,8 +103,9 @@ table.t tr:last-child td { border-bottom:none; }
 .chart svg { width:100%; height:auto; display:block; }
 
 /* segmented section switcher (client page, Pustaka) */
-.tabs { display:flex; gap:26px; border-bottom:1.5px solid var(--line); margin-bottom:22px; max-width:100%; overflow-x:auto; }
-.tabs a { padding:10px 2px 12px; color:var(--muted); font-weight:600; white-space:nowrap; border-bottom:3px solid transparent; margin-bottom:-1.5px; }
+.tabs { display:flex; gap:26px; box-shadow:inset 0 -1.5px 0 var(--line); margin-bottom:22px; max-width:100%; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; }
+.tabs::-webkit-scrollbar { display:none; }
+.tabs a { padding:10px 2px 12px; color:var(--muted); font-weight:600; white-space:nowrap; border-bottom:3px solid transparent; }
 .tabs a:hover { color:var(--ink); }
 .tabs a.on { color:var(--blue); border-bottom-color:var(--blue); }
 .chips { display:flex; gap:6px; flex-wrap:wrap; }

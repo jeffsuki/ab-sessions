@@ -171,17 +171,39 @@ try:
         page.locator(".bank-h", has_text="Requesting actions").get_by_text("Pilih semua").click()
         page.locator(".bank-cats button", has_text="Tacting").click()
         page.get_by_text("Tact color: red").click()
+        expect(page.get_by_label("Langsung diajarkan (In acquisition)")).to_be_checked()
+        page.get_by_label("Langsung diajarkan (In acquisition)").uncheck()
         page.get_by_role("button", name="Tambahkan 3 target").click()
         expect(page.locator(".item", has_text="Tact color: red")).to_be_visible()
         assert page.evaluate("window.__db.targets.filter(t => ['Mand for help','Mand for more','Tact color: red'].includes(t.title) && t.status === 'pending').length") == 3
+        # a waiting target starts being taught with one tap
+        page.locator(".item", has_text="Tact color: red").get_by_role("button", name="Mulai ajarkan").click()
+        page.wait_for_function("window.__db.targets.find(t => t.title === 'Tact color: red').status === 'in_acquisition'")
+        assert page.evaluate("!!window.__db.targets.find(t => t.title === 'Tact color: red').introduced_at")
 
         # client list shows the client; Pustaka + Tim load
         page.goto("http://localhost:5199/#/clients")
-        expect(page.locator(".person", has_text="Klien Uji")).to_contain_text("7 program berjalan")
+        expect(page.locator(".person", has_text="Klien Uji")).to_contain_text("8 program berjalan")
         page.screenshot(path=f"{shots}/clients.png")
         for path, text in [("/repo/curricula", "Curricula"), ("/repo/prompts", "Prompting"), ("/repo/behaviors", "Problem behavior codes"), ("/team", "Staf & akses")]:
             page.goto(f"http://localhost:5199/#{path}")
             expect(page.get_by_role("heading", name=text)).to_be_visible()
+
+        # a brand-new client is guided to Program instead of hitting an error
+        page.goto("http://localhost:5199/#/clients")
+        page.get_by_role("button", name="Tambah klien").click()
+        page.get_by_label("Nama lengkap").fill("Klien Baru")
+        page.get_by_role("button", name="Simpan").click()
+        page.locator(".tabs a", has_text="Sesi").click()
+        expect(page.get_by_text("Klien ini belum punya program")).to_be_visible()
+        expect(page.get_by_role("button", name="Mulai sesi")).to_have_count(0)
+        page.get_by_role("button", name="Pilih program dulu").click()
+        page.get_by_role("button", name="Ambil dari databank").click()
+        page.get_by_text("Mand for help").click()
+        page.get_by_role("button", name="Tambahkan 1 target").click()
+        page.get_by_role("button", name="Mulai sesi").click()
+        expect(page.locator(".rail-item", has_text="Mand for help")).to_be_visible()
+        page.get_by_role("button", name="Keluar dari sesi").click()
 
         # Pustaka > Databank: one tab per curriculum on the left
         page.goto("http://localhost:5199/#/repo/databank")

@@ -218,8 +218,14 @@ export default function ClientDetail({ clientId, tab, sub, me }) {
               <h1>{c.full_name}</h1>
               <div className="small muted">{[c.date_of_birth && ageText(c.date_of_birth), CLIENT_STATUSES[c.status], team.length ? `Terapis: ${team.join(", ")}` : "Belum ada terapis ditugaskan"].filter(Boolean).join(", ")}</div>
             </div>
-            <button className="btn gold lg" disabled={busy} onClick={() => act(async () => go(`/session/${await startSession(c, d.targets, me)}`))}>{d.openSession ? "Lanjutkan sesi" : "Mulai sesi"}</button>
+            {d.openSession || d.targets.some(t => t.status === "in_acquisition" || (t.status === "mastered" && t.maintenance?.enabled))
+              ? <button className="btn gold lg" disabled={busy} onClick={() => act(async () => go(`/session/${await startSession(c, d.targets, me)}`))}>{d.openSession ? "Lanjutkan sesi" : "Mulai sesi"}</button>
+              : <button className="btn gold lg" onClick={() => go(`/clients/${clientId}/program`)}>Pilih program dulu</button>}
           </div>
+          {!d.openSession && !d.targets.some(t => t.status === "in_acquisition") && tab !== "program" && (
+            <div className="info">{d.targets.length
+              ? <>Belum ada program yang sedang diajarkan. Buka <a onClick={() => go(`/clients/${clientId}/program`)}>Program</a> dan pilih Mulai ajarkan pada target yang ingin dimasukkan ke sesi.</>
+              : <>Klien ini belum punya program. Buka <a onClick={() => go(`/clients/${clientId}/program`)}>Program</a>, lalu ambil target dari databank atau buat target baru. Setelah itu sesi bisa dimulai.</>}</div>)}
           {error && <div className="err">{error}</div>}
           <div className="tabs">{Object.entries(TABS).map(([k, v]) => <a key={k} className={tab === k ? "on" : ""} onClick={() => go(`/clients/${clientId}/${k}`)}>{v}</a>)}</div>
           {tab === "overview" && <Overview ctx={ctx} />}

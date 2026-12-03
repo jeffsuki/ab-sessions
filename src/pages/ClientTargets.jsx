@@ -11,12 +11,14 @@ function FromDatabank({ ctx, onClose, onDone }) {
   const [picked, setPicked] = useState(new Set());
   const [q, setQ] = useState("");
   const [cur, setCur] = useState(null);
+  const [startNow, setStartNow] = useState(true);
   const { busy, error, act } = useAction();
   const setMany = (ids, on) => setPicked(p => { const n = new Set(p); ids.forEach(id => (on ? n.add(id) : n.delete(id))); return n; });
   const add = rows => act(async () => {
     await run(supabase.from("targets").insert(rows.filter(r => picked.has(r.id)).map(r => ({
       client_id: ctx.client.id, title: r.title, curriculum_id: r.curriculum_id, method: r.method, config: r.config, prompt_codes: r.prompt_codes,
-      clinical_description: r.clinical_description, simplified_description: r.simplified_description, status: "pending" }))));
+      clinical_description: r.clinical_description, simplified_description: r.simplified_description,
+      ...(startNow ? { status: "in_acquisition", introduced_at: todayStr() } : { status: "pending" }) }))));
     onDone();
   });
   return (
@@ -57,7 +59,8 @@ function FromDatabank({ ctx, onClose, onDone }) {
           </div>
           <div className="row" style={{ marginTop: 14 }}>
             <button className="btn primary" disabled={busy || !picked.size} onClick={() => add(rows)}>Tambahkan {picked.size || ""} target</button>
-            <span className="small muted">Target masuk dengan status Pending dan bisa diubah setelahnya.</span>
+            <label className="switch"><input type="checkbox" checked={startNow} onChange={e => setStartNow(e.target.checked)} />Langsung diajarkan (In acquisition)</label>
+            <span className="small muted">{startNow ? "Target langsung masuk ke sesi berikutnya." : "Target menunggu dengan status Pending."}</span>
           </div>
         </>);
       }}</Loader>
@@ -142,6 +145,8 @@ export default function ClientTargets({ ctx, sub }) {
   const [bank, setBank] = useState(false);
   const [filter, setFilter] = useState("all");
   const [q, setQ] = useState("");
+  const { error: beginError, act: beginAct } = useAction();
+  const begin = t => beginAct(async () => { await run(supabase.from("targets").update(statusPatch(t.status, "in_acquisition", todayStr())).eq("id", t.id)); await ctx.reload(); });
   const target = sub && ctx.targets.find(t => t.id === sub);
   if (target) return <TargetDetail key={target.id} target={target} ctx={ctx} />;
   const cur = Object.fromEntries(ctx.curricula.map(c => [c.id, c]));
@@ -157,6 +162,7 @@ export default function ClientTargets({ ctx, sub }) {
   groups.sort((x, y) => x.name.localeCompare(y.name));
   return (
     <>
+      {beginError && <div className="err">{beginError}</div>}
       <div className="row" style={{ marginBottom: 10 }}>
         <input className="input grow" style={{ margin: 0, maxWidth: 320 }} placeholder="Cari program" value={q} onChange={e => setQ(e.target.value)} />
         <span className="grow" />
@@ -173,6 +179,7 @@ export default function ClientTargets({ ctx, sub }) {
           <div className="list">{g.items.map(t => (
             <div key={t.id} className="item click" onClick={() => go(`/clients/${ctx.client.id}/program/${t.id}`)}>
               <div className="grow"><b>{t.title}</b><div className="small muted">{METHODS[t.method]}. {goalText(t)}</div></div>
+              {t.status === "pending" && <button className="btn sm" onClick={e => { e.stopPropagation(); begin(t); }}>Mulai ajarkan</button>}
               <StatusPill status={t.status} />
             </div>))}</div>
         </div>
