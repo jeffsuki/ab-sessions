@@ -210,6 +210,27 @@ try:
         page.set_viewport_size({"width": 390, "height": 800})
         page.goto(report_url)
         page.screenshot(path=f"{shots}/report-phone.png")
+        # every main screen at phone, tablet (portrait + landscape) and desktop width: no sideways page scroll
+        cid = page.evaluate("window.__db.clients[0].id"); sid = page.evaluate("window.__db.sessions.find(s => s.status === 'in_progress').id")
+        rid = page.evaluate("window.__db.reports[0].id")
+        screens = {"clients": "/clients", "overview": f"/clients/{cid}/overview", "program": f"/clients/{cid}/program", "sessions": f"/clients/{cid}/sessions",
+                   "reports": f"/clients/{cid}/reports", "profile": f"/clients/{cid}/profile", "databank": "/repo/databank", "team": "/team",
+                   "session": f"/session/{sid}", "report": f"/report/{cid}/{rid}"}
+        for label, (w, h) in {"phone": (390, 800), "tablet": (768, 1024), "tablet-wide": (1024, 768), "desktop": (1366, 800)}.items():
+            page.set_viewport_size({"width": w, "height": h})
+            for name, path in screens.items():
+                page.goto(f"http://localhost:5199/#{path}")
+                page.wait_for_timeout(250)
+                over = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+                assert over <= 0, f"{name} at {label} ({w}px) scrolls sideways by {over}px"
+                if name in ("overview", "session", "clients", "sessions"): page.screenshot(path=f"{shots}/{label}-{name}.png")
+            # the databank picker inside a modal
+            page.goto(f"http://localhost:5199/#/clients/{cid}/program")
+            page.get_by_role("button", name="Ambil dari databank").click()
+            expect(page.locator(".bank-cats button").first).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth - window.innerWidth") <= 0, f"databank picker at {label}"
+            page.screenshot(path=f"{shots}/{label}-picker.png")
+        print("responsive check ok: phone, tablet, tablet-wide, desktop")
         b.close()
     if errors:
         print("BROWSER ERRORS:"); [print(" ", e) for e in errors]; sys.exit(1)
