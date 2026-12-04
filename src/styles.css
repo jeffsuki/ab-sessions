@@ -423,3 +423,5 @@ table.t th, table.binder th { background:#E9F0F8; color:#3B5673; }
 .picker-list button { display:flex; flex-direction:column; gap:1px; width:100%; text-align:left; border:none; border-bottom:1px solid var(--line); background:none; font:inherit; padding:9px 12px; cursor:pointer; }
 .picker-list button:last-child { border-bottom:none; } .picker-list button:hover, .picker-list button:focus { background:var(--sky); outline:none; }
 .picked { display:flex; align-items:center; gap:10px; border:1px solid var(--line); border-radius:8px; padding:8px 10px; background:#fff; }
+
+.known summary { cursor:pointer; } .known { margin-bottom:14px; }

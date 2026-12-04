@@ -350,6 +350,7 @@ create table public.probes (                         -- binder Part 5
   client_id     uuid not null references public.clients (id) on delete cascade,
   curriculum_id uuid references public.curricula (id) on delete set null,
   target_id     uuid references public.targets (id) on delete set null,
+  priority_item_id uuid references public.priority_items (id) on delete set null,  -- probe of one priority goal
   title         text not null,
   probe_date    date not null default current_date,
   items         jsonb not null default '[]'::jsonb,   -- [{label, trials:[true|false|null x3], note}]
@@ -361,6 +362,7 @@ create table public.probes (                         -- binder Part 5
 create index on public.probes (client_id);
 create index on public.probes (curriculum_id);
 create index on public.probes (target_id);
+create index on public.probes (priority_item_id);
 create index on public.probes (created_by);
 
 create table public.caregiver_trainings (            -- binder Part 4
