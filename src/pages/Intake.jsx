@@ -8,7 +8,6 @@ import { ClientForm } from "./Clients.jsx";
 // (filled in Fillout, uploaded here), assessments if needed, then therapy.
 export const DOC_KINDS = { registration: "Formulir registrasi", reinforcer: "Reinforcer survey", mchat: "M-CHAT", other: "Dokumen lain" };
 export const BT_TYPES = { VBMAPP: "VB-MAPP", ABLLS: "ABLLS-R" };
-export const ASSESSMENT_APP = "https://jeffsuki.github.io/AnBAssessment/";
 const BUCKET = "client-docs";
 const MAX_BYTES = 15 * 1024 * 1024;
 
@@ -89,11 +88,12 @@ export default function Intake() {
   }, []);
   const [adding, setAdding] = useState(false);
   const [link, setLink] = useState(null);
+  const [make, setMake] = useState(null);
   const [q, setQ] = useState("");
   const { error, act } = useAction();
   return (
     <>
-      <div className="row spread" style={{ marginBottom: 6 }}><h1>Asesmen</h1><button className="btn primary" onClick={() => setAdding(true)}>Daftarkan anak</button></div>
+      <div className="row spread" style={{ marginBottom: 6 }}><h1>Asesmen</h1><div className="row"><button className="btn" onClick={() => setMake({ client_id: "", type: "VBMAPP" })}>Buat asesmen</button><button className="btn primary" onClick={() => setAdding(true)}>Daftarkan anak</button></div></div>
       <p className="muted" style={{ marginTop: 0 }}>Dari pendaftaran sampai siap terapi: formulir registrasi, reinforcer survey, asesmen, lalu prioritas program.</p>
       {error && <div className="err">{error}</div>}
       <Loader state={state}>{({ clients, assessments, docs, programs }) => {
@@ -135,6 +135,15 @@ export default function Intake() {
                   {h.a && h.client_id && <button className="btn sm" onClick={() => go(`/clients/${h.client_id}/assessment`)}>Lihat</button>}
                 </td></tr>))}</tbody>
           </table> : <div className="muted">Belum ada asesmen atau formulir.</div>}</div>
+          {make && <Modal title="Buat asesmen" onClose={() => setMake(null)}>
+            <form onSubmit={e => { e.preventDefault(); go(`/assess/${make.type}/${make.client_id}`); }}>
+              <Field label="Anak"><select required value={make.client_id} onChange={e => setMake({ ...make, client_id: e.target.value })}>
+                <option value="">Pilih</option>{clients.filter(c => c.status !== "discharged").map(c => <option key={c.id} value={c.id}>{c.full_name}{c.status === "pending" ? " (asesmen)" : ""}</option>)}</select></Field>
+              <Field label="Jenis asesmen"><select value={make.type} onChange={e => setMake({ ...make, type: e.target.value })}>
+                {Object.entries(BT_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}<option disabled>M-CHAT (menyusul)</option></select></Field>
+              <p className="small muted">Anak belum terdaftar? Tutup jendela ini lalu pilih Daftarkan anak.</p>
+              <button className="btn primary">Mulai</button>
+            </form></Modal>}
           {link && <Modal title={`Tautkan ${BT_TYPES[link.a.type]} ${link.a.client_name || ""}`} onClose={() => setLink(null)}>
             <form onSubmit={e => { e.preventDefault(); act(async () => { await run(supabase.from("assessments").update({ client_id: link.client_id }).eq("id", link.a.id)); setLink(null); await state.reload(); }); }}>
               <Field label="Anak"><select required value={link.client_id} onChange={e => setLink({ ...link, client_id: e.target.value })}>

@@ -9,6 +9,7 @@ import ReportEditor from "./pages/ReportEditor.jsx";
 import SessionBoard from "./pages/SessionBoard.jsx";
 import Repository from "./pages/Repository.jsx";
 import Intake from "./pages/Intake.jsx";
+import AssessmentRun from "./pages/AssessmentRun.jsx";
 import Team from "./pages/Team.jsx";
 
 const svg = d => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
@@ -118,7 +119,7 @@ export default function App() {
   if (top === "report" && parts[2]) return <ReportEditor clientId={parts[1]} reportId={parts[2]} me={me} />;
 
   const nav = [["intake", "/intake", "Asesmen", ICON.clip], ["clients", "/clients", "Klien", ICON.people], ["repo", "/repo/curricula", "Pustaka", ICON.book], ["team", "/team", "Tim", ICON.key]];
-  const links = nav.map(([k, path, label, icon]) => <a key={k} className={top === k ? "on" : ""} onClick={() => go(path)}>{icon}{label}</a>);
+  const links = nav.map(([k, path, label, icon]) => <a key={k} className={top === k || (k === "intake" && top === "assess") ? "on" : ""} onClick={() => go(path)}>{icon}{label}</a>);
   return (
     <div className="shell">
       <header className="topbar">
@@ -133,6 +134,7 @@ export default function App() {
           {top === "clients" && !parts[1] && <Clients me={me} />}
           {top === "clients" && parts[1] && <ClientDetail clientId={parts[1]} tab={parts[2] || "overview"} sub={parts[3]} me={me} />}
           {top === "intake" && <Intake />}
+          {top === "assess" && parts[2] && <AssessmentRun type={parts[1]} clientId={parts[2]} me={me} />}
           {top === "repo" && <Repository tab={parts[1] || "curricula"} sub={parts[2]} me={me} />}
           {top === "team" && <Team me={me} />}
         </div>

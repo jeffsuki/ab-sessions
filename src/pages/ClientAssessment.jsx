@@ -7,7 +7,7 @@ import { draftKey, readDraft, writeDraft, removeDraft } from "../lib/localFirst.
 import { FromDatabank } from "./ClientTargets.jsx";
 import logoUrl from "../assets/logo.png";
 
-import { Documents, BT_TYPES, ASSESSMENT_APP } from "./Intake.jsx";
+import { Documents, BT_TYPES } from "./Intake.jsx";
 
 // Only behavior-therapy assessments feed the program. OT assessments stay in the assessment app.
 const fileUrl = path => `${SUPABASE_URL}/storage/v1/object/public/assessment-files/${path}`;
@@ -25,10 +25,10 @@ function Assessments({ ctx, rows, reload }) {
     <div className="card">
       <div className="row spread"><h2>Asesmen terapi perilaku</h2>
         <div className="row">
-          <a className="btn sm primary" href={`${ASSESSMENT_APP}#client=${client.id}`} target="_blank" rel="noreferrer">Buat VB-MAPP</a>
-          <a className="btn sm primary" href={`${ASSESSMENT_APP}#client=${client.id}`} target="_blank" rel="noreferrer">Buat ABLLS-R</a>
+          <button className="btn sm primary" onClick={() => go(`/assess/VBMAPP/${client.id}`)}>Buat VB-MAPP</button>
+          <button className="btn sm primary" onClick={() => go(`/assess/ABLLS/${client.id}`)}>Buat ABLLS-R</button>
           <button className="btn sm" onClick={() => setLinking(true)}>Tautkan asesmen</button></div></div>
-      <p className="small muted" style={{ marginTop: 0 }}>Formulir asesmen terbuka di aplikasi asesmen. Setelah disimpan di sana, pilih Tautkan asesmen supaya hasilnya masuk ke riwayat anak ini dan bisa dijadikan dasar prioritas program.</p>
+      <p className="small muted" style={{ marginTop: 0 }}>Asesmen yang diisi di sini langsung masuk ke riwayat anak ini dan bisa dijadikan dasar prioritas program. Tautkan asesmen dipakai untuk hasil lama yang belum terhubung ke anak.</p>
       {error && <div className="err">{error}</div>}
       {mine.length ? <table className="t">
         <thead><tr><th>Asesmen</th><th>Tanggal</th><th>Asesor</th><th>Skor</th><th>Kesimpulan</th><th /></tr></thead>
