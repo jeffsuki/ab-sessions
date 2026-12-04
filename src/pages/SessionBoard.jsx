@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { draftKey, readDraft, writeDraft, removeDraft } from "../lib/localFirst.js";
 import { supabase, run } from "../supabase.js";
 import { useLoad, Loader, Modal, Field, StatusPill, go, useAction } from "../lib/ui.jsx";
-import { METHODS, metric, goalText, fmtSeconds, fmtDate } from "../lib/logic.js";
+import { METHODS, metric, goalText, fmtSeconds, fmtDate, MAINT_PROBES, maintenanceLabel } from "../lib/logic.js";
 import { endSession } from "../lib/data.js";
 
 // `start` lives in the session screen so a running timer survives switching targets.
@@ -36,6 +36,17 @@ const GREEN = "#2F855A", AMBER = "#D69E2E", RED = "#D64545";
 function Recorder({ target, data, set, ro, timer, setTimer }) {
   const cfg = target.config || {};
   const d = data || {};
+  if (d.mode === "maintenance") {
+    const pr = d.probes || [], full = pr.length >= MAINT_PROBES;
+    return (<>
+      <div className="small muted">Cek maintenance: {MAINT_PROBES} probe, semuanya harus benar.</div>
+      <div className="choices">
+        <button className="choice" style={{ "--c": GREEN }} disabled={ro || full} onClick={() => set({ ...d, probes: [...pr, true] })}>Probe benar</button>
+        <button className="choice" style={{ "--c": RED }} disabled={ro || full} onClick={() => set({ ...d, probes: [...pr, false] })}>Probe salah</button>
+      </div>
+      <Tape ro={ro} items={pr.map(v => ({ label: v ? "+" : "−", color: v ? GREEN : RED }))} onUndo={() => set({ ...d, probes: pr.slice(0, -1) })} empty="Catat tiga probe." />
+    </>);
+  }
   switch (target.method) {
     case "prompting": {
       const codes = target.prompt_codes || [];
@@ -117,6 +128,14 @@ function Recorder({ target, data, set, ro, timer, setTimer }) {
 // Returns null for methods that need the full recorder (timers and interval grids).
 function tilesFor(target, d = {}) {
   const n = v => Number(v) || 0;
+  if (d.mode === "maintenance") {
+    const pr = d.probes || [];
+    return [[true, "Probe benar", GREEN, "Benar"], [false, "Probe salah", RED, "Salah"]].map(([k, name, color, label]) => ({
+      key: String(k), label, name, color, count: pr.filter(x => x === k).length,
+      inc: () => (pr.length >= MAINT_PROBES ? d : { ...d, probes: [...pr, k] }),
+      dec: () => { const i = pr.lastIndexOf(k); return { ...d, probes: i < 0 ? pr : pr.filter((_, j) => j !== i) }; },
+    }));
+  }
   switch (target.method) {
     case "prompting": {
       const seq = d.seq || [];
@@ -265,7 +284,7 @@ export default function SessionBoard({ sessionId, me }) {
       });
       const offBoard = targets.filter(x => x.kind !== "group" && x.status !== "discontinued" && !entries.some(en => en.target_id === x.id));
       const addTarget = x => act(async () => {
-        const row = await run(supabase.from("session_entries").insert({ session_id: session.id, target_id: x.id, data: {} }).select().single());
+        const row = await run(supabase.from("session_entries").insert({ session_id: session.id, target_id: x.id, data: x.status === "mastered" ? { mode: "maintenance", probes: [] } : {} }).select().single());
         setEntries(es => [...es, row]); setActive(shown.length); setModal(null);
       });
       // What gets recorded for one target: result line, recorder, behaviors, comment.
@@ -320,7 +339,7 @@ export default function SessionBoard({ sessionId, me }) {
                 <button key={x.id} className={(i === page ? "on" : "") + (x.recorded && xm.hasData ? (xm.success ? " hit" : " has") : "")} aria-label={`Item ${i + 1}: ${byId[x.target_id].title}`} onClick={() => go2(i)} />); })}</div>}
             </div>
             <div className="bcard-foot">
-              <span>Goal: <b>{goalText(tt)}</b></span>
+              <span>{en.data?.mode === "maintenance" ? <>Maintenance: <b>{MAINT_PROBES} probe benar, jadwal {maintenanceLabel(tt.maintenance)}</b></> : <>Goal: <b>{goalText(tt)}</b></>}</span>
               <span className="bcard-res" style={{ color: !mm.hasData ? "var(--muted)" : mm.success ? "var(--ok)" : "#B7600A" }}>{en.recorded && mm.hasData ? mm.display : ""}</span>
             </div>
           </section>);

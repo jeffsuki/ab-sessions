@@ -11,6 +11,9 @@ let db = {
     { id: "p2", code: "Ic", name: "Incorrect", color: "#A0AEC0", kind: "incorrect", sort_order: 7 },
     { id: "p3", code: "Id", name: "Independent", color: "#805AD5", kind: "independent", sort_order: 8 }],
   behavior_codes: [{ id: "b1", code: "AG", name: "Agresi" }],
+  priority_programs: [], priority_items: [], probes: [], caregiver_trainings: [],
+  assessments: [{ id: "a1", type: "VBMAPP", client_name: "Klien Uji", client_no: "K-001", asesor: "Supervisor Uji", assessment_date: "2026-11-21", test_round: 1, total_score: 96.5, max_score: 170, kesimpulan: "Level 2", file_path: null, report_docx_path: null, client_id: null, created_at: now() },
+    { id: "a2", type: "OT", client_name: "Klien Uji", assessment_date: "2026-11-20", total_score: 10, max_score: 20, client_id: null, created_at: now() }],
   databank_targets: [
     { id: "d1", title: "Mand for help", curriculum_id: "c1", subcategory: "Requesting actions", method: "trial", simplified_description: "Meminta bantuan", config: { goal_pct: 80, min_trials: 10 }, prompt_codes: [] },
     { id: "d2", title: "Mand for more", curriculum_id: "c1", subcategory: "Requesting actions", method: "trial", simplified_description: "Meminta tambah", config: { goal_pct: 80, min_trials: 10 }, prompt_codes: [] },

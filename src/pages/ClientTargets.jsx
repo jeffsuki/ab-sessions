@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { supabase, run } from "../supabase.js";
 import { useLoad, Loader, Modal, Field, StatusPill, Pill, go, useAction } from "../lib/ui.jsx";
-import { METHODS, STATUSES, STATUS_ORDER, goalText, metric, statusPatch, todayStr, fmtDate, isItem } from "../lib/logic.js";
+import { METHODS, STATUSES, STATUS_ORDER, goalText, metric, statusPatch, todayStr, fmtDate, isItem, maintenanceLabel, monthName } from "../lib/logic.js";
 import { loadHistory } from "../lib/data.js";
 import { chartSvg, targetChart } from "../lib/chart.js";
 import TargetEditor from "./TargetEditor.jsx";
 
-function FromDatabank({ ctx, onClose, onDone }) {
+export function FromDatabank({ ctx, onClose, onDone, onPick, title = "Ambil target dari databank", action = "Tambahkan" }) {
   const state = useLoad(() => run(supabase.from("databank_targets").select("*").order("title")), []);
   const [picked, setPicked] = useState(new Set());
   const [q, setQ] = useState("");
@@ -15,6 +15,7 @@ function FromDatabank({ ctx, onClose, onDone }) {
   const { busy, error, act } = useAction();
   const setMany = (ids, on) => setPicked(p => { const n = new Set(p); ids.forEach(id => (on ? n.add(id) : n.delete(id))); return n; });
   const add = rows => act(async () => {
+    if (onPick) return onPick(rows.filter(r => picked.has(r.id)));
     await run(supabase.from("targets").insert(rows.filter(r => picked.has(r.id)).map(r => ({
       client_id: ctx.client.id, title: r.title, curriculum_id: r.curriculum_id, method: r.method, config: r.config, prompt_codes: r.prompt_codes,
       clinical_description: r.clinical_description, simplified_description: r.simplified_description,
@@ -22,7 +23,7 @@ function FromDatabank({ ctx, onClose, onDone }) {
     onDone();
   });
   return (
-    <Modal wide title="Ambil target dari databank" onClose={onClose}>
+    <Modal wide title={title} onClose={onClose}>
       {error && <div className="err">{error}</div>}
       <Loader state={state}>{rows => {
         if (!rows.length) return <div className="muted">Databank masih kosong. Isi lewat Pustaka, Databank.</div>;
@@ -58,9 +59,9 @@ function FromDatabank({ ctx, onClose, onDone }) {
             </div>
           </div>
           <div className="row" style={{ marginTop: 14 }}>
-            <button className="btn primary" disabled={busy || !picked.size} onClick={() => add(rows)}>Tambahkan {picked.size || ""} target</button>
-            <label className="switch"><input type="checkbox" checked={startNow} onChange={e => setStartNow(e.target.checked)} />Langsung diajarkan (In acquisition)</label>
-            <span className="small muted">{startNow ? "Target langsung masuk ke sesi berikutnya." : "Target menunggu dengan status Pending."}</span>
+            <button className="btn primary" disabled={busy || !picked.size} onClick={() => add(rows)}>{action} {picked.size || ""} target</button>
+            {!onPick && <><label className="switch"><input type="checkbox" checked={startNow} onChange={e => setStartNow(e.target.checked)} />Langsung diajarkan (In acquisition)</label>
+            <span className="small muted">{startNow ? "Target langsung masuk ke sesi berikutnya." : "Target menunggu dengan status Pending."}</span></>}
           </div>
         </>);
       }}</Loader>
@@ -97,7 +98,9 @@ function TargetDetail({ target, ctx }) {
           <div><div className="small muted">Simplified description</div>{target.simplified_description || "-"}</div>
           <div><div className="small muted">Goal &amp; success metric</div><b>{goalText(target)}</b></div>
           <div><div className="small muted">Rekomendasi mastery</div>{target.rec_rule === "off" ? "Tidak aktif" : `${target.rec_count} sesi berhasil ${target.rec_rule === "consecutive" ? "berturut-turut" : "(total)"}`}</div>
-          <div><div className="small muted">Maintenance</div>{target.maintenance?.enabled ? `Setiap ${target.maintenance.every} ${{ day: "hari", week: "minggu", month: "bulan" }[target.maintenance.unit]}` : "Tidak aktif"}</div>
+          <div><div className="small muted">Maintenance</div>{target.status !== "mastered" ? "Mulai setelah mastered" : `${maintenanceLabel(target.maintenance)}${target.maintenance?.next_due ? `, cek berikutnya ${fmtDate(target.maintenance.next_due)}` : ""}`}</div>
+          <div><div className="small muted">Prompt hierarchy</div>{target.prompt_hierarchy || "-"}</div>
+          <div><div className="small muted">Expected completion</div>{monthName(target.expected_month) || "-"}</div>
           <div><div className="small muted">Target berikutnya</div>{next ? next.title : "-"}</div>
         </div>
         <div className="row small muted" style={{ marginTop: 12 }}>
@@ -188,12 +191,28 @@ export default function ClientTargets({ ctx, sub }) {
   const [bank, setBank] = useState(false);
   const [filter, setFilter] = useState("all");
   const [q, setQ] = useState("");
+  const [fromGoal, setFromGoal] = useState(null);
+  // Goals the supervisor has published for this client, with the databank template behind each.
+  const pri = useLoad(async () => {
+    const programs = await run(supabase.from("priority_programs").select("id,status").eq("client_id", ctx.client.id).eq("status", "published"));
+    if (!programs.length) return { items: [], bank: {} };
+    const items = await run(supabase.from("priority_items").select("*").in("program_id", programs.map(x => x.id)).order("sort"));
+    const ids = [...new Set(items.map(i => i.databank_target_id).filter(Boolean))];
+    const bank = ids.length ? await run(supabase.from("databank_targets").select("*").in("id", ids)) : [];
+    return { items, bank: Object.fromEntries(bank.map(b => [b.id, b])) };
+  }, [ctx.client.id]);
   const { error: beginError, act: beginAct } = useAction();
   const begin = t => beginAct(async () => { await run(supabase.from("targets").update(statusPatch(t.status, "in_acquisition", todayStr())).eq("id", t.id)); await ctx.reload(); });
   const beginAll = list => beginAct(async () => { for (const t of list) await run(supabase.from("targets").update(statusPatch(t.status, "in_acquisition", todayStr())).eq("id", t.id)); await ctx.reload(); });
   const target = sub && ctx.targets.find(t => t.id === sub);
   if (target) return target.kind === "group" ? <GroupDetail key={target.id} group={target} ctx={ctx} /> : <TargetDetail key={target.id} target={target} ctx={ctx} />;
   const cur = Object.fromEntries(ctx.curricula.map(c => [c.id, c]));
+  const made = new Set(ctx.targets.map(t => t.priority_item_id).filter(Boolean));
+  const todo = (pri.data?.items || []).filter(it => !made.has(it.id));
+  const hasPriority = (pri.data?.items || []).length > 0;
+  const startFromGoal = it => { const b = pri.data.bank[it.databank_target_id];
+    setFromGoal({ title: b?.title || it.title, curriculum_id: it.curriculum_id || b?.curriculum_id || "", simplified_description: it.goal, clinical_description: it.note || "",
+      priority_item_id: it.id, status: "in_acquisition", ...(b ? { method: b.method, config: b.config, prompt_codes: b.prompt_codes } : {}) }); };
   const real = ctx.targets.filter(isItem);                       // a group is only a container
   const text = q.toLowerCase();
   const match = t => (filter === "all" || t.status === filter) && t.title.toLowerCase().includes(text);
@@ -219,6 +238,14 @@ export default function ClientTargets({ ctx, sub }) {
         <button className="btn" onClick={() => setBank(true)}>Ambil dari databank</button>
         <button className="btn primary" onClick={() => setAdding(true)}>Tambah target</button>
       </div>
+      {todo.length > 0 && <div className="decide">
+        <h2>Dari prioritas program ({todo.length} tujuan belum jadi target)</h2>
+        <div className="list">{todo.map(it => (
+          <div key={it.id} className="item">
+            <div className="grow"><div className="small muted">{it.heading || cur[it.curriculum_id]?.name || "Tanpa kategori"}</div><b>{it.goal}</b>{it.note && <div className="small muted">*{it.note}</div>}</div>
+            <button className="btn sm primary" onClick={() => startFromGoal(it)}>Buat target</button>
+          </div>))}</div>
+      </div>}
       <div className="chips">
         <button className={"chip" + (filter === "all" ? " on" : "")} onClick={() => setFilter("all")}>Semua ({real.length})</button>
         {STATUS_ORDER.map(k => { const n = real.filter(t => t.status === k).length; return n ? <button key={k} className={"chip" + (filter === k ? " on" : "")} onClick={() => setFilter(k)}>{STATUSES[k].label} ({n})</button> : null; })}
@@ -231,7 +258,7 @@ export default function ClientTargets({ ctx, sub }) {
             return (
               <div key={t.id} className="tgroup">
                 <div className="item click" onClick={() => go(`/clients/${ctx.client.id}/program/${t.id}`)}>
-                  <div className="grow"><b>{t.title}</b><div className="small muted">Grup, {all.length} item, {all.filter(k => k.status === "mastered").length} mastered. {METHODS[t.method]}. {goalText(t)}</div></div>
+                  <div className="grow"><b>{t.title}</b>{hasPriority && !t.priority_item_id && <> <Pill color="#A2540A" bg="#FDEBD8">Di luar prioritas</Pill></>}<div className="small muted">Grup, {all.length} item, {all.filter(k => k.status === "mastered").length} mastered. {METHODS[t.method]}. {goalText(t)}</div></div>
                   {waiting.length > 0 && <button className="btn sm" onClick={e => { e.stopPropagation(); beginAll(waiting); }}>Mulai ajarkan semua</button>}
                 </div>
                 {shown.map(k => (
@@ -243,7 +270,7 @@ export default function ClientTargets({ ctx, sub }) {
               </div>);
           })() : (
             <div key={t.id} className="item click" onClick={() => go(`/clients/${ctx.client.id}/program/${t.id}`)}>
-              <div className="grow"><b>{t.title}</b><div className="small muted">{METHODS[t.method]}. {goalText(t)}</div></div>
+              <div className="grow"><b>{t.title}</b>{hasPriority && !t.priority_item_id && <> <Pill color="#A2540A" bg="#FDEBD8">Di luar prioritas</Pill></>}<div className="small muted">{METHODS[t.method]}. {goalText(t)}</div></div>
               {t.status === "pending" && <button className="btn sm" onClick={e => { e.stopPropagation(); begin(t); }}>Mulai ajarkan</button>}
               <StatusPill status={t.status} />
             </div>))}</div>
@@ -252,6 +279,8 @@ export default function ClientTargets({ ctx, sub }) {
       {adding && <TargetEditor mode="client" clientId={ctx.client.id} curricula={ctx.curricula} prompts={ctx.prompts} siblings={ctx.targets}
         onClose={() => setAdding(false)} onSaved={() => { setAdding(false); ctx.reload(); }} />}
       {bank && <FromDatabank ctx={ctx} onClose={() => setBank(false)} onDone={() => { setBank(false); ctx.reload(); }} />}
+      {fromGoal && <TargetEditor mode="client" initial={fromGoal} clientId={ctx.client.id} curricula={ctx.curricula} prompts={ctx.prompts} siblings={ctx.targets}
+        onClose={() => setFromGoal(null)} onSaved={() => { setFromGoal(null); ctx.reload(); }} />}
     </>
   );
 }

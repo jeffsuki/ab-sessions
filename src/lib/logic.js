@@ -66,6 +66,10 @@ export function fmtSeconds(s) {
 export function metric(target, data) {
   const c = { ...defaultConfig(target.method), ...(target.config || {}) };
   const d = data || {};
+  if (d.mode === "maintenance") {
+    const p = (d.probes || []).filter(v => v === true || v === false), yes = p.filter(Boolean).length;
+    return { hasData: p.length > 0, value: p.length ? round1((yes / MAINT_PROBES) * 100) : 0, display: `${yes} dari ${MAINT_PROBES} probe benar`, success: p.length >= MAINT_PROBES && yes === p.length };
+  }
   switch (target.method) {
     case "prompting": {
       const counts = d.counts || {};
@@ -169,6 +173,8 @@ export function addDays(dateStr, days) {
 export function maintenanceDue(target, lastRecordedDate, today) {
   const m = target.maintenance || {};
   if (target.status !== "mastered" || !m.enabled) return false;
+  if (m.done) return false;
+  if (m.next_due) return m.next_due <= today;
   const base = [lastRecordedDate, target.mastered_at].filter(Boolean).sort().pop();
   if (!base) return true;
   const days = (Number(m.every) || 1) * ({ day: 1, week: 7, month: 30 }[m.unit] || 1);
@@ -183,7 +189,7 @@ export function statusPatch(from, to, today) {
     else p.reintroduced_at = today;
   }
   if (to === "paused") p.paused_at = today;
-  if (to === "mastered") p.mastered_at = today;
+  if (to === "mastered") { p.mastered_at = today; p.maintenance = startMaintenance(today); p.maintained_at = null; }
   if (to === "discontinued") p.discontinued_at = today;
   return p;
 }
@@ -233,3 +239,64 @@ export function masteryProgress(target, history) {
 export const isSpv = me => !!me && (me.role === "supervisor" || me.role === "admin");
 // Targets that take data (a group row is only a container for its items).
 export const isItem = t => t.kind !== "group";
+
+// ── Binder rules ────────────────────────────────────────────────────────────
+// Maintenance (binder Part 3): each check is three probes and must be 100%. A pass
+// moves the target down the schedule; three monthly passes make it "maintained".
+// A miss re-opens the target.
+export const MAINT_PROBES = 3;
+export const MAINT_STEPS = [
+  { label: "2x seminggu", days: 3 }, { label: "1x seminggu", days: 7 }, { label: "1x per 2 minggu", days: 14 },
+  { label: "1x sebulan (1/3)", days: 30 }, { label: "1x sebulan (2/3)", days: 30 }, { label: "1x sebulan (3/3)", days: 30 },
+];
+export const startMaintenance = today => ({ enabled: true, step: 0, next_due: addDays(today, MAINT_STEPS[0].days) });
+export const maintenanceLabel = m => (!m?.enabled ? "Tidak aktif" : m.done ? "Maintained" : MAINT_STEPS[m.step ?? 0]?.label || MAINT_STEPS[0].label);
+// Result of one maintenance check: { maintenance, maintained, reopen, next }.
+export function advanceMaintenance(m, pass, today) {
+  const step = m?.step ?? 0;
+  if (!pass) return { maintenance: { ...m, enabled: true, step, last_result: "fail", last_date: today }, maintained: false, reopen: true, next: "Re-open target" };
+  if (step >= MAINT_STEPS.length - 1) return { maintenance: { enabled: true, step, done: true, next_due: null, last_result: "pass", last_date: today }, maintained: true, reopen: false, next: "Maintained" };
+  const to = step + 1;
+  return { maintenance: { enabled: true, step: to, next_due: addDays(today, MAINT_STEPS[to].days), last_result: "pass", last_date: today }, maintained: false, reopen: false, next: `Pindah ke ${MAINT_STEPS[to].label}` };
+}
+
+// Probe (binder Part 5): an item is known only if all three trials are Yes.
+export const probeItemPass = it => (it.trials || []).length >= 3 && (it.trials || []).slice(0, 3).every(v => v === true);
+export const probeItemDone = it => (it.trials || []).slice(0, 3).filter(v => v === true || v === false).length >= 3;
+// "open" until every item has three trials; then PROBE-OUT if all known, else PROBE-IN.
+export function probeStatus(items) {
+  if (!items?.length || !items.every(probeItemDone)) return items?.some(it => (it.trials || []).some(v => v === false)) ? "probe_in" : "open";
+  return items.every(probeItemPass) ? "probe_out" : "probe_in";
+}
+export const PROBE_STATUS = { open: { label: "Belum selesai", color: "#55657A", bg: "#EAEFF5" }, probe_in: { label: "PROBE-IN", color: "#A2540A", bg: "#FDEBD8" }, probe_out: { label: "PROBE-OUT", color: "#3F7613", bg: "#EDF7DF" } };
+
+// Quarters (binder Part 1 is made per quarter).
+export const quarterOf = d => ({ year: Number(d.slice(0, 4)), q: Math.floor((Number(d.slice(5, 7)) - 1) / 3) + 1 });
+export function quarterRange(year, q) {
+  const m = (q - 1) * 3 + 1, pad = x => String(x).padStart(2, "0");
+  const end = new Date(Date.UTC(year, m + 2, 0)).toISOString().slice(0, 10);
+  return { from: `${year}-${pad(m)}-01`, to: end };
+}
+// A target belongs in a quarter's program if it was worked on or planned during it.
+export function inQuarter(t, { from, to }) {
+  const start = t.introduced_at || (t.expected_month ? t.expected_month : null);
+  const end = t.mastered_at || t.discontinued_at || null;
+  if (!start) return !end || end >= from;          // not started yet: still on the plan
+  return start <= to && (!end || end >= from);
+}
+export const monthName = d => (d ? new Date(d + "T00:00:00").toLocaleDateString("id-ID", { month: "long", year: "numeric" }) : "");
+export const PROMPT_HIERARCHIES = ["Most to least", "Least to most", "Time delay", "Errorless", "Graduated guidance"];
+
+// "Menunjuk benda ..." -> "Jojo akan menunjuk benda ..."
+export function personalize(name, text) {
+  const t = String(text || "").trim();
+  return t ? `${name} akan ${t.charAt(0).toLowerCase()}${t.slice(1)}` : "";
+}
+// Caregiver training (binder Part 4): every 2 weeks in the first month of therapy, then once a quarter.
+export function caregiverDue(dateAdmitted, lastTraining, today) {
+  const isNew = dateAdmitted && addDays(dateAdmitted, 30) >= today;
+  const every = isNew ? 14 : 91;
+  const base = lastTraining || dateAdmitted;
+  if (!base) return { due: true, every, isNew: false };
+  return { due: addDays(base, every) <= today, every, isNew: !!isNew, next: addDays(base, every) };
+}

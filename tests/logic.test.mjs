@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { advanceMaintenance, startMaintenance, MAINT_STEPS, probeStatus, quarterOf, quarterRange, inQuarter, personalize, caregiverDue } from "../src/lib/logic.js";
 import { metric, meetsMasteryRule, recommendationFor, maintenanceDue, statusPatch, ageText, cumulativeMastered, emptyData, goalText, masteryProgress } from "../src/lib/logic.js";
 
 import { LocalFirst, readDraft } from "../src/lib/localFirst.js";
@@ -99,7 +100,8 @@ t("maintenance due", () => {
 t("status change stamps the right dates", () => {
   assert.deepEqual(statusPatch("pending", "in_acquisition", "2026-05-01"), { status: "in_acquisition", introduced_at: "2026-05-01" });
   assert.deepEqual(statusPatch("mastered", "in_acquisition", "2026-05-01"), { status: "in_acquisition", reintroduced_at: "2026-05-01" });
-  assert.deepEqual(statusPatch("in_acquisition", "mastered", "2026-05-01"), { status: "mastered", mastered_at: "2026-05-01" });
+  assert.deepEqual(statusPatch("in_acquisition", "mastered", "2026-05-01"),
+    { status: "mastered", mastered_at: "2026-05-01", maintained_at: null, maintenance: { enabled: true, step: 0, next_due: "2026-05-04" } });
 });
 
 t("age, cumulative graph, goal text", () => {
@@ -117,6 +119,57 @@ t("mastery progress: streak for consecutive, count for total", () => {
   assert.deepEqual(masteryProgress({ rec_rule: "consecutive", rec_count: 2 }, []), { done: 0, need: 2, recent: [] });
 });
 
+
+t("maintenance check: three probes, all must be yes", () => {
+  const tg = { method: "trial", config: {} };
+  assert.equal(metric(tg, { mode: "maintenance", probes: [] }).hasData, false);
+  assert.equal(metric(tg, { mode: "maintenance", probes: [true, true] }).success, false);          // only two done
+  assert.equal(metric(tg, { mode: "maintenance", probes: [true, true, true] }).success, true);
+  assert.equal(metric(tg, { mode: "maintenance", probes: [true, false, true] }).success, false);
+});
+
+t("maintenance schedule follows the binder: 2x/week, weekly, fortnightly, monthly x3, then maintained", () => {
+  let m = startMaintenance("2026-01-01"), day = "2026-01-04", labels = [];
+  assert.deepEqual(m, { enabled: true, step: 0, next_due: "2026-01-04" });
+  assert.equal(maintenanceDue({ status: "mastered", maintenance: m }, null, "2026-01-03"), false);
+  assert.equal(maintenanceDue({ status: "mastered", maintenance: m }, null, "2026-01-04"), true);
+  for (let i = 0; i < MAINT_STEPS.length; i++) {
+    const r = advanceMaintenance(m, true, day);
+    labels.push(r.next); m = r.maintenance;
+    if (i < MAINT_STEPS.length - 1) { assert.equal(r.maintained, false); day = m.next_due; }
+    else { assert.equal(r.maintained, true); assert.equal(m.done, true); }
+  }
+  assert.deepEqual(labels, ["Pindah ke 1x seminggu", "Pindah ke 1x per 2 minggu", "Pindah ke 1x sebulan (1/3)", "Pindah ke 1x sebulan (2/3)", "Pindah ke 1x sebulan (3/3)", "Maintained"]);
+  assert.equal(maintenanceDue({ status: "mastered", maintenance: m }, null, "2030-01-01"), false);   // maintained targets stop coming back
+  const fail = advanceMaintenance({ enabled: true, step: 2, next_due: "2026-02-01" }, false, "2026-02-01");
+  assert.equal(fail.reopen, true); assert.equal(fail.maintenance.step, 2);
+});
+
+t("probe status: known only when every item is yes three times", () => {
+  const it = (...trials) => ({ label: "x", trials });
+  assert.equal(probeStatus([]), "open");
+  assert.equal(probeStatus([it(true, true)]), "open");
+  assert.equal(probeStatus([it(true, true, true), it(true, true, true)]), "probe_out");
+  assert.equal(probeStatus([it(true, true, true), it(true, false, true)]), "probe_in");
+  assert.equal(probeStatus([it(false), it()]), "probe_in");                                         // a miss already decides it
+});
+
+t("quarters, personalised goals, caregiver training due", () => {
+  assert.deepEqual(quarterOf("2026-12-04"), { year: 2026, q: 4 });
+  assert.deepEqual(quarterRange(2026, 4), { from: "2026-10-01", to: "2026-12-31" });
+  assert.deepEqual(quarterRange(2026, 1), { from: "2026-01-01", to: "2026-03-31" });
+  const q4 = quarterRange(2026, 4);
+  assert.equal(inQuarter({ introduced_at: "2026-08-01" }, q4), true);                               // still running
+  assert.equal(inQuarter({ introduced_at: "2026-08-01", mastered_at: "2026-09-20" }, q4), false);   // finished before
+  assert.equal(inQuarter({ introduced_at: "2027-01-05" }, q4), false);                              // starts after
+  assert.equal(inQuarter({ expected_month: "2026-11-01" }, q4), true);                              // planned for it
+  assert.equal(inQuarter({}, q4), true);                                                            // on the plan, no dates yet
+  assert.equal(personalize("Jojo", "Menunjuk benda berdasarkan kegunaannya"), "Jojo akan menunjuk benda berdasarkan kegunaannya");
+  assert.equal(caregiverDue("2026-11-20", null, "2026-12-04").due, true);                            // new client: every 2 weeks
+  assert.equal(caregiverDue("2026-11-20", "2026-11-28", "2026-12-04").due, false);
+  assert.equal(caregiverDue("2026-01-10", "2026-08-01", "2026-12-04").due, true);                    // old client: once a quarter
+  assert.equal(caregiverDue("2026-01-10", "2026-10-15", "2026-12-04").due, false);
+});
 
 // ── local-first saving ──────────────────────────────────────────────────────
 const memStore = () => { const m = new Map(); return { m, get: k => m.get(k) ?? null, set: (k, v) => { m.set(k, v); return true; }, remove: k => m.delete(k), keys: () => [...m.keys()] }; };

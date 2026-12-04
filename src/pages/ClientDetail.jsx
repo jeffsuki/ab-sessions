@@ -7,6 +7,8 @@ import { chartSvg } from "../lib/chart.js";
 import { ClientForm } from "./Clients.jsx";
 import ClientTargets from "./ClientTargets.jsx";
 import ClientReports from "./ClientReports.jsx";
+import ClientAssessment from "./ClientAssessment.jsx";
+import ClientBinder from "./ClientBinder.jsx";
 
 const PROFILE_FIELDS = [["father", "Nama ayah"], ["mother", "Nama ibu"], ["guardian_phone", "No. HP orang tua"], ["school", "Sekolah"], ["siblings", "Saudara kandung"], ["background", "Riwayat & catatan asesmen"]];
 
@@ -190,7 +192,7 @@ function Overview({ ctx }) {
   );
 }
 
-const TABS = { overview: "Ringkasan", program: "Program", sessions: "Sesi", reports: "Laporan", profile: "Profil" };
+const TABS = { overview: "Ringkasan", assessment: "Asesmen", program: "Program", binder: "Binder", sessions: "Sesi", reports: "Laporan", profile: "Profil" };
 
 export default function ClientDetail({ clientId, tab, sub, me }) {
   const state = useLoad(async () => {
@@ -231,7 +233,9 @@ export default function ClientDetail({ clientId, tab, sub, me }) {
           {error && <div className="err">{error}</div>}
           <div className="tabs">{Object.entries(TABS).map(([k, v]) => <a key={k} className={tab === k ? "on" : ""} onClick={() => go(`/clients/${clientId}/${k}`)}>{v}</a>)}</div>
           {tab === "overview" && <Overview ctx={ctx} />}
+          {tab === "assessment" && <ClientAssessment ctx={ctx} />}
           {tab === "program" && <ClientTargets ctx={ctx} sub={sub} />}
+          {tab === "binder" && <ClientBinder ctx={ctx} sub={sub} />}
           {tab === "sessions" && <Sessions ctx={ctx} />}
           {tab === "reports" && <ClientReports ctx={ctx} />}
           {tab === "profile" && <Profile ctx={ctx} />}

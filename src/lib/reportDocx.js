@@ -64,15 +64,50 @@ export async function buildReportBlob({ client, report, targets, history, lines,
   children.push(new Paragraph({ pageBreakBefore: targets.length > 0, children: [] }), ...paragraphs(body.closing), para("", { after: 300 }), para("Hormat saya,", { after: 500 }),
     para(body.signer || "", { bold: true, after: 20 }), para(body.signer_title || "", { color: B.gray, size: 19 }));
 
+  return pack(children, logo, `Laporan ${period}`);
+}
+
+// Letterhead shared by every document: logo and a caption in the header, page number in the footer.
+function pack(children, logo, caption) {
   const header = new Header({ children: [
     new Table({ width: { size: 9000, type: WidthType.DXA }, borders: noBorders, rows: [new TableRow({ children: [
       new TableCell({ width: { size: 5000, type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ children: [new ImageRun({ data: logo, type: "png", transformation: { width: 140, height: 56 } })] })] }),
-      new TableCell({ width: { size: 4000, type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [run(`Laporan ${period}`, { size: 17, color: B.gray })] })] })] })] }),
+      new TableCell({ width: { size: 4000, type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [run(caption, { size: 17, color: B.gray })] })] })] })] }),
     new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: B.line, space: 4 } }, children: [] })] });
   const footer = new Footer({ children: [new Paragraph({ border: { top: { style: BorderStyle.SINGLE, size: 4, color: B.line, space: 4 } }, tabStops: [{ type: TabStopType.RIGHT, position: 9000 }],
     children: [run("Above & Beyond — Child Development Center", { size: 16, color: B.gray }), run("\t", { size: 16 }), new TextRun({ children: [PageNumber.CURRENT], font: B.font, size: 16, color: B.gray })] })] });
-
   const doc = new Document({ styles: { default: { document: { run: { font: B.font, size: 21 } } } },
     sections: [{ properties: { page: { margin: { top: 1100, bottom: 900, left: 1000, right: 1000 } } }, headers: { default: header }, footers: { default: footer }, children }] });
   return Packer.toBlob(doc);
+}
+
+// Prioritas Program ABA: client details, assessment summary, then goals numbered under each heading.
+// input: { client, program, items: [{heading, goal, note}], logo }
+export async function buildPriorityBlob({ client, program, items, logo }) {
+  const name = client.nickname ? `${client.full_name} (${client.nickname})` : client.full_name;
+  const children = [
+    eyebrow("Prioritas program perilaku (ABA)"),
+    new Paragraph({ spacing: { after: 100 }, children: [run(client.full_name, { bold: true, size: 34 })] }),
+    accentBar(), para("", { after: 160 }),
+    infoTable([["Nama lengkap", name],
+      ["Usia", client.date_of_birth ? ageText(client.date_of_birth, program.assessment_date || undefined).replace(" th", " tahun").replace(" bln", " bulan") : "-"],
+      ["Tanggal lahir", client.date_of_birth ? fmtDate(client.date_of_birth) : "-"],
+      ["Orang tua / pengasuh", [client.profile?.father, client.profile?.mother].filter(Boolean).join(" & ")],
+      ["Tanggal asesmen", program.assessment_date ? fmtDate(program.assessment_date) : "-"]]),
+    para("", { after: 200 }),
+    ...paragraphs(program.summary),
+    new Paragraph({ spacing: { before: 240, after: 100 }, children: [run("PRIORITAS PROGRAM PERILAKU (ABA)", { bold: true, size: 24, color: B.blue })] }),
+  ];
+  if (program.note && program.note.trim()) children.push(...String(program.note).split(/\n+/).filter(Boolean).map(t => para(t, { italics: true, color: B.gray })));
+  let heading = null, n = 0;
+  for (const it of items) {
+    if ((it.heading || "") !== heading) { heading = it.heading || ""; n = 0;
+      children.push(new Paragraph({ spacing: { before: 200, after: 80 }, keepNext: true, children: [run(heading || "Lainnya", { bold: true, size: 22 })] })); }
+    n++;
+    children.push(new Paragraph({ spacing: { after: 80, line: 300 }, indent: { left: 420, hanging: 420 }, children: [run(`${n}.\t`), run(it.goal), ...(it.note ? [run(` *${it.note}`, { italics: true, color: B.gray })] : [])], tabStops: [{ type: TabStopType.LEFT, position: 420 }] }));
+  }
+  children.push(para("", { after: 240 }),
+    para("Jika yang terlibat dalam program intervensi ini memiliki pertanyaan, silakan menghubungi Admin Center Above & Beyond.", { color: B.gray, size: 19 }),
+    para("", { after: 400 }), para(program.signer || "", { bold: true, after: 20 }), para(program.signer_title || "", { color: B.gray, size: 19 }));
+  return pack(children, logo, `Prioritas Program${program.assessment_date ? `, asesmen ${fmtDate(program.assessment_date)}` : ""}`);
 }

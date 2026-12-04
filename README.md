@@ -37,3 +37,14 @@ the publishable key; Row Level Security restricts every table to active staff.
 targets in 134 subcategories (original content). `python3 supabase/build_library.py` turns it
 into `library.json` and `seed_library.sql`. The library is already loaded in the live project;
 `seed_library.sql` is safe to re-run on a fresh one.
+
+## Clinical workflow (assessment to binder)
+
+1. **Asesmen** tab: link the client's VB-MAPP / ABLLS-R results from the assessment app.
+2. **Prioritas program**: a supervisor picks goals from the databank and words them for the child; it exports as a Word document.
+3. **Program** tab: therapists turn each published goal into a target or a grouped target.
+4. **Binder** tab: Program per quarter, Jadwal, Maintenance, Caregiver training and Probe, all reading the same records.
+
+Maintenance follows the binder rule: each check is three probes at 100%, then 2x a week, weekly, fortnightly and monthly three
+times before a target counts as maintained; a miss re-opens it with a "RE-OPEN TARGET" phase line. Only supervisors and admins
+can change the library and priority programs (enforced by database policies).

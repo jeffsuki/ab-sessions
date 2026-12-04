@@ -307,10 +307,106 @@ try:
         expect(page.locator(".rail-item", has_text="Identify action: tidur")).to_be_visible()
         print("grouped target and board view ok")
 
+        # ── assessment -> priority program (supervisor) -> target (therapist) -> binder ──
+        base = "http://localhost:5199/#"
+        cid0 = page.evaluate("window.__db.clients.find(c => c.full_name === 'Klien Uji').id")
+        page.goto(f"{base}/clients/{cid0}/assessment")
+        expect(page.get_by_text("Belum ada asesmen yang ditautkan")).to_be_visible()
+        page.get_by_role("button", name="Tautkan asesmen").click()
+        expect(page.locator(".modal .item")).to_have_count(1)                      # the OT assessment is not offered
+        page.locator(".modal").get_by_role("button", name="Tautkan", exact=True).click()
+        page.get_by_role("button", name="Tutup").click()
+        expect(page.locator("table.t", has_text="VB-MAPP")).to_contain_text("96.5 / 170")
+        page.get_by_role("button", name="Buat prioritas program").click()
+        page.get_by_label("Berdasarkan asesmen").select_option("a1")
+        page.get_by_label("Ringkasan hasil interview dan asesmen").fill("Ringkasan uji.")
+        page.get_by_role("button", name="Ambil dari databank").click()
+        page.get_by_text("Mand for more").click()
+        page.get_by_role("button", name="Masukkan 1 target").click()
+        expect(page.get_by_label("Tujuan 1", exact=True)).to_have_value("Klien akan meminta tambah")
+        expect(page.get_by_label("Kategori tujuan 1")).to_have_value("Manding: Requesting actions")
+        page.get_by_label("Catatan tujuan 1").fill("turunkan bila belum mampu")
+        page.get_by_role("button", name="Simpan dan terbitkan untuk terapis").click()
+        expect(page.locator(".pprog")).to_contain_text("Diterbitkan")
+        expect(page.locator(".pprog")).to_contain_text("1 tujuan, 0 sudah jadi target")
+        with page.expect_download(timeout=20000) as dl:
+            page.locator(".pprog").get_by_role("button", name="Download Word").click()
+        dl.value.save_as(f"{shots}/smoke_priority.docx")
+        page.screenshot(path=f"{shots}/assessment.png", full_page=True)
+        page.locator(".pprog").get_by_role("button", name="Buat target").click()
+        box = page.locator(".decide", has_text="Dari prioritas program")
+        expect(box).to_contain_text("Klien akan meminta tambah")
+        box.get_by_role("button", name="Buat target").click()
+        expect(page.get_by_label("Judul")).to_have_value("Mand for more")
+        page.get_by_label("Prompt hierarchy").select_option("Most to least")
+        page.get_by_role("button", name="Simpan").click()
+        expect(page.locator(".decide", has_text="Dari prioritas program")).to_have_count(0)
+        made = page.evaluate("window.__db.targets.filter(t => t.title === 'Mand for more' && t.priority_item_id && t.status === 'in_acquisition' && t.prompt_hierarchy === 'Most to least').length")
+        assert made == 1, made
+        expect(page.locator(".item", has_text="Tantrum")).to_contain_text("Di luar prioritas")
+        # binder part 1: the quarter's program, with inline fields
+        page.goto(f"{base}/clients/{cid0}/binder")
+        row = page.locator("table.binder tr", has_text="Mand for more").last
+        expect(row).to_contain_text("Klien akan meminta tambah")
+        row.get_by_label("Expected completion Mand for more").fill("2027-02")
+        page.wait_for_function("window.__db.targets.some(t => t.title === 'Mand for more' && t.expected_month === '2027-02-01')")
+        page.screenshot(path=f"{shots}/binder-program.png", full_page=True)
+        # binder part 5: probe -> the items that failed become a grouped target
+        page.get_by_role("button", name="Probe", exact=True).click()
+        page.get_by_role("button", name="Probe baru").click()
+        page.get_by_label("Yang diprobe").fill("Tacting noun verb")
+        page.get_by_label("Item, satu per baris (kosongkan untuk konsep tanpa item)").fill("makan nasi\npegang kepala")
+        page.get_by_role("button", name="Buat probe").click()
+        for k in (1, 2, 3): page.get_by_label(f"makan nasi, trial {k}: kosong").click()
+        page.get_by_label("pegang kepala, trial 1: kosong").click(); page.get_by_label("pegang kepala, trial 1: Ya").click()
+        for k in (2, 3): page.get_by_label(f"pegang kepala, trial {k}: kosong").click()
+        expect(page.locator(".card", has_text="Tacting noun verb").locator(".pill")).to_have_text("PROBE-IN")
+        expect(page.locator("tr", has_text="makan nasi")).to_contain_text("Sudah bisa")
+        page.screenshot(path=f"{shots}/binder-probe.png", full_page=True)
+        page.get_by_role("button", name="Jadikan target (1)").click()
+        expect(page.get_by_label("Item dalam grup, satu per baris")).to_have_value("pegang kepala")
+        page.get_by_role("button", name="Simpan").click()
+        expect(page.locator(".tgroup", has_text="Tacting noun verb")).to_contain_text("Grup, 1 item")
+        # binder parts 2 and 4
+        page.goto(f"{base}/clients/{cid0}/binder/caregiver")
+        expect(page.get_by_text("Training berikutnya paling lambat")).to_be_visible()      # admitted today: first one due in 2 weeks
+        page.get_by_role("button", name="Tambah training").click()
+        page.get_by_label("Objective (isi dengan target)").fill("Manding di rumah")
+        page.get_by_role("button", name="Simpan").click()
+        expect(page.locator("table.binder")).to_contain_text("Manding di rumah")
+        expect(page.get_by_text("Training berikutnya paling lambat")).to_be_visible()
+        page.goto(f"{base}/clients/{cid0}/binder/schedule")
+        page.get_by_role("button", name="Tambah kegiatan").click()
+        page.get_by_label("Kegiatan 1").fill("Pairing"); page.get_by_label("Durasi 1").fill("15")
+        page.get_by_role("button", name="Simpan jadwal").click()
+        page.wait_for_function("(window.__db.clients.find(c => c.full_name === 'Klien Uji').profile.schedule || []).length === 1")
+        # binder part 3: a maintenance check is three probes; a pass moves the target along the schedule
+        m = page.evaluate("(() => { const t = window.__db.targets.find(t => t.status === 'mastered' && t.client_id === '%s'); return t && { id: t.id, title: t.title, m: t.maintenance }; })()" % cid0)
+        assert m and m["m"]["enabled"] and m["m"]["step"] == 0 and m["m"]["next_due"], m
+        page.goto(f"{base}/clients/{cid0}/overview")
+        page.get_by_role("button", name="Lanjutkan sesi").click()
+        page.get_by_role("button", name="Tambah target").click()
+        page.locator(".modal .item", has_text=m["title"]).first.click()
+        page.locator(".rail-item", has_text=m["title"]).click()
+        for _ in range(3): page.get_by_role("button", name="Probe benar", exact=True).click()
+        expect(page.locator(".focus-result")).to_contain_text("3 dari 3 probe benar, kriteria tercapai")
+        page.get_by_role("button", name="Akhiri sesi").click()
+        page.get_by_role("button", name="Simpan dan akhiri sesi").click()
+        expect(page.locator(".hero")).to_be_visible()
+        after = page.evaluate("window.__db.targets.find(t => t.id === '%s').maintenance" % m["id"])
+        assert after["step"] == 1 and after["last_result"] == "pass", after
+        page.goto(f"{base}/clients/{cid0}/binder/maintenance")
+        mrow = page.locator("table.binder tr", has_text=m["title"])
+        expect(mrow.locator(".mchip.pass")).to_have_count(1)
+        expect(mrow).to_contain_text("1x seminggu")
+        page.screenshot(path=f"{shots}/binder-maintenance.png", full_page=True)
+        print("assessment, priority program and binder ok")
+
         # every main screen at phone, tablet (portrait + landscape) and desktop width: no sideways page scroll
         cid = page.evaluate("window.__db.clients[0].id"); sid = page.evaluate("window.__db.sessions.find(s => s.status === 'in_progress').id")
         rid = page.evaluate("window.__db.reports[0].id")
-        screens = {"clients": "/clients", "overview": f"/clients/{cid}/overview", "program": f"/clients/{cid}/program", "sessions": f"/clients/{cid}/sessions",
+        screens = {"clients": "/clients", "overview": f"/clients/{cid}/overview", "program": f"/clients/{cid}/program", "assessment": f"/clients/{cid}/assessment",
+                   "binder": f"/clients/{cid}/binder", "binder-m": f"/clients/{cid}/binder/maintenance", "binder-p": f"/clients/{cid}/binder/probe", "sessions": f"/clients/{cid}/sessions",
                    "reports": f"/clients/{cid}/reports", "profile": f"/clients/{cid}/profile", "databank": "/repo/databank", "team": "/team",
                    "session": f"/session/{sid}", "report": f"/report/{cid}/{rid}"}
         for label, (w, h) in {"phone": (390, 800), "tablet": (768, 1024), "tablet-wide": (1024, 768), "desktop": (1366, 800)}.items():

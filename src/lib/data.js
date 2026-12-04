@@ -1,6 +1,6 @@
 // Data operations shared by several pages.
 import { supabase, run } from "../supabase.js";
-import { emptyData, maintenanceDue, metric, recommendationFor, statusPatch, todayStr, REC_KINDS } from "./logic.js";
+import { emptyData, maintenanceDue, metric, recommendationFor, statusPatch, todayStr, REC_KINDS, advanceMaintenance } from "./logic.js";
 
 // Recorded entries of completed sessions for the given targets, oldest first:
 // { [targetId]: [{ id, date, value, success, data, comment, staff_id, session_id }] }
@@ -30,7 +30,9 @@ export async function startSession(client, targets, me) {
     .concat(maint.filter(t => maintenanceDue(t, hist[t.id]?.at(-1)?.date, today)));
   if (!picked.length) throw new Error("Belum ada program yang sedang diajarkan. Buka tab Program dan pilih Mulai ajarkan pada target yang ingin dimasukkan ke sesi.");
   const session = await run(supabase.from("sessions").insert({ client_id: client.id, staff_id: me.id, session_date: today }).select().single());
-  await run(supabase.from("session_entries").insert(picked.map(t => ({ session_id: session.id, target_id: t.id, data: emptyData(t.method, t.config) }))));
+  // Mastered targets come in as a maintenance check: three yes/no probes, whatever their method.
+  await run(supabase.from("session_entries").insert(picked.map(t => ({ session_id: session.id, target_id: t.id,
+    data: t.status === "mastered" ? { mode: "maintenance", probes: [] } : emptyData(t.method, t.config) }))));
   return session.id;
 }
 
@@ -43,6 +45,15 @@ export async function endSession(session, entries, targetsById) {
     await run(supabase.from("session_entries").update({ data: e.data, comment: e.comment || null, recorded, value: recorded ? m.value : null, success: recorded ? m.success : null, updated_at: new Date().toISOString() }).eq("id", e.id));
   }
   await run(supabase.from("sessions").update({ status: "completed", ended_at: new Date().toISOString(), note: session.note || null }).eq("id", session.id));
+
+  // Maintenance checks move the target along the binder schedule; a miss is left for the
+  // "re-open" recommendation raised below.
+  for (const e of entries) {
+    const t = targetsById[e.target_id], m = metric(t, e.data);
+    if (e.data?.mode !== "maintenance" || !e.recorded || !m.hasData || t.status !== "mastered") continue;
+    const r = advanceMaintenance(t.maintenance, m.success, session.session_date);
+    await run(supabase.from("targets").update({ maintenance: r.maintenance, ...(r.maintained ? { maintained_at: session.session_date } : {}) }).eq("id", t.id));
+  }
 
   const ids = entries.map(e => e.target_id);
   const hist = await loadHistory(ids);
@@ -66,6 +77,8 @@ export async function decideRecommendation(rec, accept, targetsById, me) {
   const target = targetsById[rec.target_id];
   if (accept && target && target.status === rec.from_status) {
     await run(supabase.from("targets").update(statusPatch(rec.from_status, rec.to_status, todayStr())).eq("id", target.id));
+    // Binder rule: a failed maintenance check re-opens the target with a marked phase line.
+    if (rec.kind === "maintenance_failed") await run(supabase.from("phase_lines").insert({ target_id: target.id, line_date: todayStr(), label: "RE-OPEN TARGET" }));
     const next = rec.kind === "mastered" && target.next_target_id ? targetsById[target.next_target_id] : null;
     if (next && next.status === "pending") {
       await run(supabase.from("recommendations").insert({ client_id: rec.client_id, target_id: next.id, session_id: rec.session_id, kind: "next_target", from_status: "pending", to_status: "in_acquisition" }));

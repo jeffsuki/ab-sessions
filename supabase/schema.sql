@@ -295,3 +295,109 @@ insert into public.curricula (name, color) values
   ('Manding', '#8DC63F'), ('Tacting', '#1E75BC'), ('Intraverbal', '#B83280'),
   ('Listener Responding', '#319795'), ('Imitation', '#D69E2E'), ('Play Skills', '#F7941D'),
   ('Social Skills', '#805AD5'), ('Emotions', '#D53F8C'), ('Behavior Reduction', '#E53E3E');
+
+-- =============================================================================
+-- Assessment link, priority program and binder (added December 2026).
+-- Expects the assessment app's public.assessments table to exist (assessments_setup.sql).
+-- =============================================================================
+create table public.priority_programs (
+  id              uuid primary key default gen_random_uuid(),
+  client_id       uuid not null references public.clients (id) on delete cascade,
+  assessment_id   uuid references public.assessments (id) on delete set null,
+  assessment_date date,
+  summary         text,
+  note            text,
+  signer          text,
+  signer_title    text,
+  status          text not null default 'draft' check (status in ('draft','published')),
+  created_by      uuid references public.staff (id) on delete set null,
+  published_at    timestamptz,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now()
+);
+create index on public.priority_programs (client_id);
+create index on public.priority_programs (assessment_id);
+create index on public.priority_programs (created_by);
+
+create table public.priority_items (
+  id                 uuid primary key default gen_random_uuid(),
+  program_id         uuid not null references public.priority_programs (id) on delete cascade,
+  client_id          uuid not null references public.clients (id) on delete cascade,
+  curriculum_id      uuid references public.curricula (id) on delete set null,
+  heading            text,
+  databank_target_id uuid references public.databank_targets (id) on delete set null,
+  title              text not null,
+  goal               text not null,
+  note               text,
+  sort               int not null default 0,
+  created_at         timestamptz not null default now()
+);
+create index on public.priority_items (program_id);
+create index on public.priority_items (client_id);
+create index on public.priority_items (curriculum_id);
+create index on public.priority_items (databank_target_id);
+
+-- Binder Part 1 is a quarter view of targets; these are its extra columns.
+alter table public.targets add column priority_item_id uuid references public.priority_items (id) on delete set null;
+alter table public.targets add column prompt_hierarchy text;
+alter table public.targets add column expected_month date;
+alter table public.targets add column binder_note text;
+alter table public.targets add column maintained_at date;
+create index on public.targets (priority_item_id);
+
+create table public.probes (                         -- binder Part 5
+  id            uuid primary key default gen_random_uuid(),
+  client_id     uuid not null references public.clients (id) on delete cascade,
+  curriculum_id uuid references public.curricula (id) on delete set null,
+  target_id     uuid references public.targets (id) on delete set null,
+  title         text not null,
+  probe_date    date not null default current_date,
+  items         jsonb not null default '[]'::jsonb,   -- [{label, trials:[true|false|null x3], note}]
+  note          text,
+  created_by    uuid references public.staff (id) on delete set null,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
+);
+create index on public.probes (client_id);
+create index on public.probes (curriculum_id);
+create index on public.probes (target_id);
+create index on public.probes (created_by);
+
+create table public.caregiver_trainings (            -- binder Part 4
+  id              uuid primary key default gen_random_uuid(),
+  client_id       uuid not null references public.clients (id) on delete cascade,
+  objective       text not null,
+  definition      text,
+  date_introduced date,
+  date_met        date,
+  note            text,
+  created_by      uuid references public.staff (id) on delete set null,
+  created_at      timestamptz not null default now()
+);
+create index on public.caregiver_trainings (client_id);
+create index on public.caregiver_trainings (created_by);
+
+alter table public.priority_programs enable row level security;
+alter table public.priority_items enable row level security;
+alter table public.probes enable row level security;
+alter table public.caregiver_trainings enable row level security;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['priority_programs','priority_items'] loop   -- supervisors write, staff read
+    execute format('create policy staff_read on public.%I for select to authenticated using ((select private.is_staff()))', t);
+    execute format('create policy spv_insert on public.%I for insert to authenticated with check ((select private.is_spv()))', t);
+    execute format('create policy spv_update on public.%I for update to authenticated using ((select private.is_spv())) with check ((select private.is_spv()))', t);
+    execute format('create policy spv_delete on public.%I for delete to authenticated using ((select private.is_spv()))', t);
+  end loop;
+  foreach t in array array['probes','caregiver_trainings'] loop
+    execute format('create policy active_staff_all on public.%I for all to authenticated using ((select private.is_staff())) with check ((select private.is_staff()))', t);
+  end loop;
+end $$;
+
+alter table public.assessments add column client_id uuid references public.clients (id) on delete set null;
+create index on public.assessments (client_id);
+create policy "staff can read assessments" on public.assessments for select to authenticated using ((select private.is_staff()));
+create policy "staff can link assessments" on public.assessments for update to authenticated using ((select private.is_staff())) with check ((select private.is_staff()));
+grant select, update on public.assessments to authenticated;

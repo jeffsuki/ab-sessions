@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { supabase, run } from "../supabase.js";
 import { Modal, Field, useAction } from "../lib/ui.jsx";
-import { METHODS, STATUSES, defaultConfig, statusPatch, todayStr } from "../lib/logic.js";
+import { METHODS, STATUSES, defaultConfig, statusPatch, todayStr, PROMPT_HIERARCHIES } from "../lib/logic.js";
 
 const blank = { title: "", curriculum_id: "", method: "prompting", status: "pending", clinical_description: "", simplified_description: "",
   config: defaultConfig("prompting"), prompt_codes: [], track_behaviors: false, rec_rule: "consecutive", rec_count: 2,
-  maintenance: { enabled: false, every: 7, unit: "day" }, next_target_id: "" };
+  next_target_id: "", prompt_hierarchy: "", expected_month: "", binder_note: "", priority_item_id: null };
 
 // mode "client": a target for one client.  mode "template": a databank entry.
 export default function TargetEditor({ mode, initial, clientId, curricula, prompts, siblings = [], onSaved, onClose }) {
@@ -40,7 +40,8 @@ export default function TargetEditor({ mode, initial, clientId, curricula, promp
         return onSaved(await run(q.select().single()));
       }
       let row = { ...common, track_behaviors: f.track_behaviors, rec_rule: f.rec_rule, rec_count: Number(f.rec_count) || 1,
-        maintenance: { ...f.maintenance, every: Number(f.maintenance.every) || 1 }, next_target_id: f.next_target_id || null };
+        next_target_id: f.next_target_id || null, prompt_hierarchy: f.prompt_hierarchy || null, expected_month: f.expected_month || null,
+        binder_note: (f.binder_note || "").trim() || null, priority_item_id: f.priority_item_id || null };
       if (initial?.id) {
         if (f.status !== initial.status) row = { ...row, ...statusPatch(initial.status, f.status, todayStr()) };
         onSaved(await run(supabase.from("targets").update(row).eq("id", initial.id).select().single()));
@@ -117,13 +118,14 @@ export default function TargetEditor({ mode, initial, clientId, curricula, promp
           </div>
           <Field label="Target berikutnya setelah mastered (progression)"><select value={f.next_target_id} onChange={e => set("next_target_id", e.target.value)}>
             <option value="">—</option>{siblings.filter(s => s.id !== initial?.id).map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select></Field>
-          <h3 style={{ marginTop: 6 }}>Maintenance</h3>
-          <div className="row" style={{ marginBottom: 10 }}>
-            <label className="switch"><input type="checkbox" checked={!!f.maintenance.enabled} onChange={e => set("maintenance", { ...f.maintenance, enabled: e.target.checked })} />Cek ulang setelah mastered, setiap</label>
-            <input className="input" style={{ width: 70, margin: 0 }} type="number" min="1" value={f.maintenance.every} onChange={e => set("maintenance", { ...f.maintenance, every: num(e.target.value) })} />
-            <select className="input" style={{ width: "auto", margin: 0 }} value={f.maintenance.unit} onChange={e => set("maintenance", { ...f.maintenance, unit: e.target.value })}>
-              <option value="day">hari</option><option value="week">minggu</option><option value="month">bulan</option></select>
+          <h3 style={{ marginTop: 6 }}>Binder</h3>
+          <div className="grid2">
+            <Field label="Prompt hierarchy"><select value={f.prompt_hierarchy || ""} onChange={e => set("prompt_hierarchy", e.target.value)}>
+              <option value="">—</option>{PROMPT_HIERARCHIES.map(h => <option key={h}>{h}</option>)}</select></Field>
+            <Field label="Expected target completion"><input type="month" value={(f.expected_month || "").slice(0, 7)} onChange={e => set("expected_month", e.target.value ? `${e.target.value}-01` : "")} /></Field>
           </div>
+          <Field label="Catatan binder (alasan bila mastery melewati perkiraan)"><input value={f.binder_note || ""} onChange={e => set("binder_note", e.target.value)} /></Field>
+          <p className="small muted" style={{ marginTop: 0 }}>Setelah mastered, target masuk jadwal maintenance binder secara otomatis: 3 probe harus 100%, lalu 2x seminggu, 1x seminggu, 1x per 2 minggu, dan 1x sebulan tiga kali.</p>
           <label className="switch" style={{ marginBottom: 14 }}><input type="checkbox" checked={f.track_behaviors} onChange={e => set("track_behaviors", e.target.checked)} />Catat problem behavior pada kartu target ini</label>
         </>)}
         <button className="btn primary" disabled={busy}>{busy ? "Menyimpan…" : "Simpan"}</button>
