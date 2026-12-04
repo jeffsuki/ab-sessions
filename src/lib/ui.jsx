@@ -54,7 +54,7 @@ export function Modal({ title, onClose, children, wide }) {
 
 export function StatusPill({ status }) {
   const s = STATUSES[status] || { label: status, color: "#718096", bg: "#EDF2F7" };
-  return <span className="pill" style={{ color: s.color, background: s.bg }}>{s.label}</span>;
+  return <span className="pill st" style={{ "--d": s.color }}>{s.label}</span>;
 }
 
 export function Pill({ children, color = "#1E75BC", bg = "#EBF4FB" }) {
