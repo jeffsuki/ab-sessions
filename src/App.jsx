@@ -8,10 +8,12 @@ import { draftKey, readDraft, writeDraft } from "./lib/localFirst.js";
 import ReportEditor from "./pages/ReportEditor.jsx";
 import SessionBoard from "./pages/SessionBoard.jsx";
 import Repository from "./pages/Repository.jsx";
+import Intake from "./pages/Intake.jsx";
 import Team from "./pages/Team.jsx";
 
 const svg = d => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
 const ICON = {
+  clip: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4h6v3H9zM9 12h6M9 16h4" /></svg>,
   people: svg(<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" /><path d="M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5c2.2.8 3.5 2.800 3.500 5.500" /></>),
   book: svg(<><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z" /><path d="M4 21V5M9 8h6" /></>),
   key: svg(<><circle cx="8" cy="14" r="4" /><path d="M11 11l9-9M16 6l3 3" /></>),
@@ -115,7 +117,7 @@ export default function App() {
   if (top === "session" && parts[1]) return <SessionBoard sessionId={parts[1]} me={me} />;
   if (top === "report" && parts[2]) return <ReportEditor clientId={parts[1]} reportId={parts[2]} me={me} />;
 
-  const nav = [["clients", "/clients", "Klien", ICON.people], ["repo", "/repo/curricula", "Pustaka", ICON.book], ["team", "/team", "Tim", ICON.key]];
+  const nav = [["intake", "/intake", "Asesmen", ICON.clip], ["clients", "/clients", "Klien", ICON.people], ["repo", "/repo/curricula", "Pustaka", ICON.book], ["team", "/team", "Tim", ICON.key]];
   const links = nav.map(([k, path, label, icon]) => <a key={k} className={top === k ? "on" : ""} onClick={() => go(path)}>{icon}{label}</a>);
   return (
     <div className="shell">
@@ -130,6 +132,7 @@ export default function App() {
         <div className="page">
           {top === "clients" && !parts[1] && <Clients me={me} />}
           {top === "clients" && parts[1] && <ClientDetail clientId={parts[1]} tab={parts[2] || "overview"} sub={parts[3]} me={me} />}
+          {top === "intake" && <Intake />}
           {top === "repo" && <Repository tab={parts[1] || "curricula"} sub={parts[2]} me={me} />}
           {top === "team" && <Team me={me} />}
         </div>

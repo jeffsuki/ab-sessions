@@ -1,6 +1,6 @@
 """UI smoke test: runs the app against tests/fakeSupabase.js and walks the core loop.
 Usage: python3 tests/smoke.py <screenshot-dir>   (run from the project root)"""
-import subprocess, sys, time, urllib.request
+import re, subprocess, sys, time, urllib.request
 from playwright.sync_api import sync_playwright, expect
 
 shots = sys.argv[1] if len(sys.argv) > 1 else "."
@@ -402,10 +402,38 @@ try:
         page.screenshot(path=f"{shots}/binder-maintenance.png", full_page=True)
         print("assessment, priority program and binder ok")
 
+        # ── intake: register a child, upload the two Fillout forms, link an assessment, start therapy ──
+        import tempfile, os
+        pdf = os.path.join(tempfile.mkdtemp(), "registrasi.pdf"); open(pdf, "wb").write(b"%PDF-1.4 test")
+        page.goto(f"{base}/intake")
+        expect(page.get_by_role("heading", name="Asesmen", exact=True)).to_be_visible()
+        expect(page.locator("table.t")).to_contain_text("VB-MAPP ke-1")              # history already shows the linked assessment
+        page.get_by_role("button", name="Daftarkan anak").click()
+        page.get_by_label("Nama lengkap").fill("Anak Intake")
+        expect(page.get_by_label("Status")).to_have_value("pending")
+        page.get_by_role("button", name="Simpan").click()
+        expect(page.get_by_text("Anak ini masih dalam proses asesmen")).to_be_visible()
+        for kind, title in (("Formulir registrasi", "Unggah formulir registrasi"), ("Reinforcer survey", "Unggah reinforcer survey")):
+            page.locator(".doc", has_text=kind).get_by_role("button", name="Unggah").click()
+            page.get_by_label("Berkas (PDF, gambar, Word atau Excel, maksimal 15 MB)").set_input_files(pdf)
+            page.locator(".modal").get_by_role("button", name="Unggah").click()
+            expect(page.locator(".doc.ok", has_text=kind)).to_be_visible()
+        assert page.evaluate("window.__db.client_documents.length") == 2
+        expect(page.get_by_role("link", name="Buat VB-MAPP")).to_have_attribute("href", re.compile(r"#client="))
+        page.goto(f"{base}/intake")
+        row = page.locator(".item.intake", has_text="Anak Intake")
+        expect(row.locator(".step.ok")).to_have_count(2)
+        expect(page.locator("table.t")).to_contain_text("Formulir registrasi")
+        page.screenshot(path=f"{shots}/intake.png", full_page=True)
+        row.get_by_role("button", name="Mulai terapi").click()
+        expect(page.locator(".item.intake", has_text="Anak Intake")).to_have_count(0)
+        assert page.evaluate("window.__db.clients.find(c => c.full_name === 'Anak Intake').status") == "active"
+        print("intake ok")
+
         # every main screen at phone, tablet (portrait + landscape) and desktop width: no sideways page scroll
         cid = page.evaluate("window.__db.clients[0].id"); sid = page.evaluate("window.__db.sessions.find(s => s.status === 'in_progress').id")
         rid = page.evaluate("window.__db.reports[0].id")
-        screens = {"clients": "/clients", "overview": f"/clients/{cid}/overview", "program": f"/clients/{cid}/program", "assessment": f"/clients/{cid}/assessment",
+        screens = {"intake": "/intake", "clients": "/clients", "overview": f"/clients/{cid}/overview", "program": f"/clients/{cid}/program", "assessment": f"/clients/{cid}/assessment",
                    "binder": f"/clients/{cid}/binder", "binder-m": f"/clients/{cid}/binder/maintenance", "binder-p": f"/clients/{cid}/binder/probe", "sessions": f"/clients/{cid}/sessions",
                    "reports": f"/clients/{cid}/reports", "profile": f"/clients/{cid}/profile", "databank": "/repo/databank", "team": "/team",
                    "session": f"/session/{sid}", "report": f"/report/{cid}/{rid}"}

@@ -404,3 +404,12 @@ table.t th, table.binder th { background:#E9F0F8; color:#3B5673; }
 .decide .list > .item { background:#fff; }
 .tabs a.on, .topnav a.on { color:var(--blue); }
 .list > .item { background:#F3F6FA; }
+
+/* ── intake ── */
+.docgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
+.doc { border:1px dashed #B9C4D2; border-radius:8px; padding:14px; background:#FAFBFC; }
+.doc.ok { border-style:solid; border-color:#B9DB8C; background:#F6FBEF; }
+.step { font-size:12px; font-weight:500; border-radius:6px; padding:3px 9px; background:#fff; border:1px solid var(--line); color:var(--muted); }
+.step::before { content:"○ "; }
+.step.ok { background:#EDF7DF; border-color:#B9DB8C; color:#3F7613; } .step.ok::before { content:"✓ "; }
+.list > .item.intake { background:#fff; border:1px solid var(--line); align-items:flex-start; }

@@ -7,9 +7,9 @@ import { draftKey, readDraft, writeDraft, removeDraft } from "../lib/localFirst.
 import { FromDatabank } from "./ClientTargets.jsx";
 import logoUrl from "../assets/logo.png";
 
+import { Documents, BT_TYPES, ASSESSMENT_APP } from "./Intake.jsx";
+
 // Only behavior-therapy assessments feed the program. OT assessments stay in the assessment app.
-const BT_TYPES = { VBMAPP: "VB-MAPP", ABLLS: "ABLLS-R" };
-const ASSESSMENT_APP = "https://jeffsuki.github.io/AnBAssessment/";
 const fileUrl = path => `${SUPABASE_URL}/storage/v1/object/public/assessment-files/${path}`;
 
 function Assessments({ ctx, rows, reload }) {
@@ -24,8 +24,11 @@ function Assessments({ ctx, rows, reload }) {
   return (
     <div className="card">
       <div className="row spread"><h2>Asesmen terapi perilaku</h2>
-        <div className="row"><a className="btn sm" href={ASSESSMENT_APP} target="_blank" rel="noreferrer">Isi asesmen baru</a><button className="btn sm" onClick={() => setLinking(true)}>Tautkan asesmen</button></div></div>
-      <p className="small muted" style={{ marginTop: 0 }}>VB-MAPP dan ABLLS-R yang diisi di aplikasi asesmen. Tautkan ke klien ini supaya bisa dijadikan dasar prioritas program.</p>
+        <div className="row">
+          <a className="btn sm primary" href={`${ASSESSMENT_APP}#client=${client.id}`} target="_blank" rel="noreferrer">Buat VB-MAPP</a>
+          <a className="btn sm primary" href={`${ASSESSMENT_APP}#client=${client.id}`} target="_blank" rel="noreferrer">Buat ABLLS-R</a>
+          <button className="btn sm" onClick={() => setLinking(true)}>Tautkan asesmen</button></div></div>
+      <p className="small muted" style={{ marginTop: 0 }}>Formulir asesmen terbuka di aplikasi asesmen. Setelah disimpan di sana, pilih Tautkan asesmen supaya hasilnya masuk ke riwayat anak ini dan bisa dijadikan dasar prioritas program.</p>
       {error && <div className="err">{error}</div>}
       {mine.length ? <table className="t">
         <thead><tr><th>Asesmen</th><th>Tanggal</th><th>Asesor</th><th>Skor</th><th>Kesimpulan</th><th /></tr></thead>
@@ -183,6 +186,8 @@ export default function ClientAssessment({ ctx }) {
     .in("type", Object.keys(BT_TYPES)).order("created_at", { ascending: false })), [ctx.client.id]);
   return (
     <Loader state={state}>{rows => (<>
+      {ctx.client.status === "pending" && <div className="info">Anak ini masih dalam proses asesmen. Setelah prioritas program terbit, pilih Mulai terapi di halaman Asesmen.</div>}
+      <Documents ctx={ctx} />
       <Assessments ctx={ctx} rows={rows} reload={state.reload} />
       <Priority ctx={ctx} assessments={rows.filter(a => a.client_id === ctx.client.id)} />
     </>)}</Loader>

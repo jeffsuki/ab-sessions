@@ -401,3 +401,28 @@ create index on public.assessments (client_id);
 create policy "staff can read assessments" on public.assessments for select to authenticated using ((select private.is_staff()));
 create policy "staff can link assessments" on public.assessments for update to authenticated using ((select private.is_staff())) with check ((select private.is_staff()));
 grant select, update on public.assessments to authenticated;
+
+-- Intake forms (registration, reinforcer survey, M-CHAT results) uploaded as files.
+create table public.client_documents (
+  id          uuid primary key default gen_random_uuid(),
+  client_id   uuid not null references public.clients (id) on delete cascade,
+  kind        text not null check (kind in ('registration','reinforcer','mchat','other')),
+  title       text not null,
+  file_path   text not null,
+  file_name   text,
+  doc_date    date not null default current_date,
+  note        text,
+  uploaded_by uuid references public.staff (id) on delete set null,
+  created_at  timestamptz not null default now()
+);
+create index on public.client_documents (client_id);
+create index on public.client_documents (uploaded_by);
+alter table public.client_documents enable row level security;
+create policy active_staff_all on public.client_documents for all to authenticated
+  using ((select private.is_staff())) with check ((select private.is_staff()));
+
+-- Private bucket: these files hold family details, so only signed-in staff can reach them.
+insert into storage.buckets (id, name, public) values ('client-docs', 'client-docs', false) on conflict (id) do nothing;
+create policy "staff read client docs" on storage.objects for select to authenticated using (bucket_id = 'client-docs' and (select private.is_staff()));
+create policy "staff upload client docs" on storage.objects for insert to authenticated with check (bucket_id = 'client-docs' and (select private.is_staff()));
+create policy "staff delete client docs" on storage.objects for delete to authenticated using (bucket_id = 'client-docs' and (select private.is_staff()));

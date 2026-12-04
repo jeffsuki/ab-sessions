@@ -3,7 +3,7 @@ import { supabase, run } from "../supabase.js";
 import { useLoad, Loader, Modal, Field, Avatar, go, useAction } from "../lib/ui.jsx";
 import { CLIENT_STATUSES, ageText, todayStr } from "../lib/logic.js";
 
-export function ClientForm({ initial, onSaved, onClose }) {
+export function ClientForm({ initial, onSaved, onClose, intake }) {
   const [f, setF] = useState(initial || { full_name: "", nickname: "", date_of_birth: "", gender: "", status: "active", date_admitted: todayStr(), client_no: "", airtable_client_id: "", note: "" });
   const { busy, error, act } = useAction();
   const set = k => e => setF({ ...f, [k]: e.target.value });
@@ -19,7 +19,7 @@ export function ClientForm({ initial, onSaved, onClose }) {
     });
   };
   return (
-    <Modal title={initial?.id ? "Ubah data klien" : "Klien baru"} onClose={onClose}>
+    <Modal title={initial?.id ? "Ubah data klien" : intake ? "Daftarkan anak untuk asesmen" : "Klien baru"} onClose={onClose}>
       <form onSubmit={save}>
         {error && <div className="err">{error}</div>}
         <Field label="Nama lengkap"><input required value={f.full_name} onChange={set("full_name")} /></Field>

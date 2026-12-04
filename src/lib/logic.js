@@ -22,7 +22,7 @@ export const STATUSES = {
 };
 export const STATUS_ORDER = ["in_acquisition", "pending", "paused", "mastered", "discontinued"];
 
-export const CLIENT_STATUSES = { pending: "Pending", active: "Aktif", on_hold: "Ditunda", discharged: "Selesai" };
+export const CLIENT_STATUSES = { pending: "Asesmen", active: "Aktif", on_hold: "Ditunda", discharged: "Selesai" };
 
 export function defaultConfig(method) {
   switch (method) {
