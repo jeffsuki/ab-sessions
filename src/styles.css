@@ -390,3 +390,17 @@ table.t th { font-weight:500; }
 .bcard { box-shadow:none; border:1px solid var(--line); border-top:5px solid var(--c,#C3CCD8); border-radius:8px; }
 .bcard-bar { background:#F6F7F9; }
 .pitem { border-radius:8px; }
+
+/* Colour scheme "Sejuk": the brand blue carried into surfaces. To recolour the app later, start with the
+   values in the :root line below; most of the interface reads from them. */
+:root { --paper:#EDF1F6; --line:#D5DDE8; --sky:#E3EEF9; --blue:#1B6DB2; }
+h1 { color:#123F66; }
+.hero { background:#E3EEF9; border-color:#C5D9EE; border-left-color:var(--blue); }
+.hero .avatar { background:#fff; }
+.stat b, .stat.s-ok b, .stat.s-wait b, .stat.s-due b { color:#123F66; }
+table.t th, table.binder th { background:#E9F0F8; color:#3B5673; }
+.bank-h { background:#E3EEF9; color:#123F66; }
+.decide { background:#FFF7D9; border-color:#EBD98F; }
+.decide .list > .item { background:#fff; }
+.tabs a.on, .topnav a.on { color:var(--blue); }
+.list > .item { background:#F3F6FA; }
