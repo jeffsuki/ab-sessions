@@ -1,3 +1,4 @@
+import { isSpv } from "./lib/logic.js";
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase.js";
 import { useHash, go, Field, useAction } from "./lib/ui.jsx";
@@ -118,7 +119,9 @@ export default function App() {
   if (top === "session" && parts[1]) return <SessionBoard sessionId={parts[1]} me={me} />;
   if (top === "report" && parts[2]) return <ReportEditor clientId={parts[1]} reportId={parts[2]} me={me} />;
 
-  const nav = [["intake", "/intake", "Asesmen", ICON.clip], ["clients", "/clients", "Klien", ICON.people], ["repo", "/repo/curricula", "Pustaka", ICON.book], ["team", "/team", "Tim", ICON.key]];
+  // The page listing every child's assessments is for supervisors and admins only.
+  const spv = isSpv(me);
+  const nav = [...(spv ? [["intake", "/intake", "Asesmen", ICON.clip]] : []), ["clients", "/clients", "Klien", ICON.people], ["repo", "/repo/curricula", "Pustaka", ICON.book], ["team", "/team", "Tim", ICON.key]];
   const links = nav.map(([k, path, label, icon]) => <a key={k} className={top === k || (k === "intake" && top === "assess") ? "on" : ""} onClick={() => go(path)}>{icon}{label}</a>);
   return (
     <div className="shell">
@@ -133,7 +136,7 @@ export default function App() {
         <div className="page">
           {top === "clients" && !parts[1] && <Clients me={me} />}
           {top === "clients" && parts[1] && <ClientDetail clientId={parts[1]} tab={parts[2] || "overview"} sub={parts[3]} me={me} />}
-          {top === "intake" && <Intake />}
+          {top === "intake" && (spv ? <Intake /> : <div className="card muted">Halaman Asesmen hanya untuk supervisor dan admin. Asesmen tiap anak ada di tab Asesmen pada data klien.</div>)}
           {top === "assess" && parts[2] && <AssessmentRun type={parts[1]} clientId={parts[2]} me={me} />}
           {top === "repo" && <Repository tab={parts[1] || "curricula"} sub={parts[2]} me={me} />}
           {top === "team" && <Team me={me} />}
