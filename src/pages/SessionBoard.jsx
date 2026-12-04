@@ -113,6 +113,57 @@ function Recorder({ target, data, set, ro, timer, setTimer }) {
   }
 }
 
+// Board cards record with square tiles: tap adds one, the bar under a tile takes one back.
+// Returns null for methods that need the full recorder (timers and interval grids).
+function tilesFor(target, d = {}) {
+  const n = v => Number(v) || 0;
+  switch (target.method) {
+    case "prompting": {
+      const seq = d.seq || [];
+      return (target.prompt_codes || []).map(p => ({
+        key: p.code, label: p.code, name: p.name, color: p.color, count: n(d.counts?.[p.code]),
+        inc: () => ({ ...d, counts: { ...d.counts, [p.code]: n(d.counts?.[p.code]) + 1 }, seq: [...seq, p.code] }),
+        dec: () => { const i = seq.lastIndexOf(p.code); return { ...d, counts: { ...d.counts, [p.code]: Math.max(0, n(d.counts?.[p.code]) - 1) }, seq: i < 0 ? seq : seq.filter((_, j) => j !== i) }; },
+      }));
+    }
+    case "trial": {
+      const t = d.trials || [];
+      return [["+", "Benar", GREEN], ["p", "Dengan prompt", AMBER], ["-", "Salah", RED]].map(([k, name, color]) => ({
+        key: k, label: k === "p" ? "Prompt" : k === "+" ? "Benar" : "Salah", name, color, count: t.filter(x => x === k).length,
+        inc: () => ({ ...d, trials: [...t, k] }),
+        dec: () => { const i = t.lastIndexOf(k); return { ...d, trials: i < 0 ? t : t.filter((_, j) => j !== i) }; },
+      }));
+    }
+    case "percentage": {
+      const seq = d.seq || [];
+      return [["correct", "Benar", GREEN, "Benar"], ["incorrect", "Salah", RED, "Salah"]].map(([k, name, color, label]) => ({
+        key: k, label, name, color, count: n(d[k]),
+        inc: () => ({ ...d, [k]: n(d[k]) + 1, seq: [...seq, k] }),
+        dec: () => { const i = seq.lastIndexOf(k); return { ...d, [k]: Math.max(0, n(d[k]) - 1), seq: i < 0 ? seq : seq.filter((_, j) => j !== i) }; },
+      }));
+    }
+    case "frequency":
+      return [{ key: "count", label: "×", name: "Kejadian", color: "#1E75BC", count: n(d.count), zero: !!d.touched,
+        inc: () => ({ ...d, count: n(d.count) + 1, touched: true }), dec: () => ({ ...d, count: Math.max(0, n(d.count) - 1) }) }];
+    case "probe":
+      return [["yes", "Ya, benar", GREEN, "Ya"], ["no", "Tidak", RED, "Tdk"]].map(([k, name, color, label]) => ({
+        key: k, label, name, color, count: d.result === k ? 1 : 0, mark: true,
+        inc: () => ({ ...d, result: d.result === k ? null : k }), dec: () => ({ ...d, result: null }) }));
+    default: return null;
+  }
+}
+
+function Elapsed({ since, until }) {
+  const [, tick] = useState(0);
+  useEffect(() => { if (until) return; const i = setInterval(() => tick(x => x + 1), 1000); return () => clearInterval(i); }, [until]);
+  const sec = Math.max(0, Math.floor(((until ? new Date(until) : new Date()) - new Date(since)) / 1000));
+  const pad = x => String(x).padStart(2, "0");
+  return <span className="mono">{pad(Math.floor(sec / 3600))}:{pad(Math.floor(sec / 60) % 60)}:{pad(sec % 60)}</span>;
+}
+
+const IcoInfo = () => <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2" /><path d="M6 8h8M6 11h8" /></svg>;
+const IcoNote = () => <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M4 4h12v9H9l-3 3v-3H4z" /><path d="M7 8h6" /></svg>;
+
 export default function SessionBoard({ sessionId, me }) {
   const state = useLoad(async () => {
     const session = await run(supabase.from("sessions").select("*").eq("id", sessionId).single());
@@ -134,6 +185,10 @@ export default function SessionBoard({ sessionId, me }) {
   const [view, setViewState] = useState(() => { try { return localStorage.getItem("ab:session-view") || "board"; } catch { return "board"; } });
   const setView = v => { try { localStorage.setItem("ab:session-view", v); } catch { /* ignore */ } setViewState(v); };
   const [timers, setTimers] = useState({});
+  const [tab, setTab] = useState("targets");
+  const [openNote, setOpenNote] = useState(null);   // entry id whose comment box is open on the board
+  const [pages, setPages] = useState({});           // group id -> index of the item shown
+  const [log, setLog] = useState([]);
   const dirty = useRef(new Set());
   const latest = useRef([]);
   const { busy, error, act } = useAction();
@@ -141,12 +196,13 @@ export default function SessionBoard({ sessionId, me }) {
   // Unsent taps and comments are mirrored on the device, so closing the tab or
   // losing signal mid-session does not lose them.
   const localKey = draftKey("session", sessionId);
-  const local = useRef({ entries: {}, note: null });
+  const local = useRef({ entries: {}, note: null, log: [] });
   const saveLocal = () => writeDraft(localKey, local.current);
   useEffect(() => {
     if (!state.data) return;
     const kept = state.data.session.status === "completed" ? null : readDraft(localKey);
-    local.current = { entries: kept?.entries || {}, note: kept?.note ?? null };
+    local.current = { entries: kept?.entries || {}, note: kept?.note ?? null, log: kept?.log || [] };
+    setLog(local.current.log);
     const unsent = Object.keys(local.current.entries);
     setEntries(state.data.entries.map(e => (local.current.entries[e.id] ? { ...e, ...local.current.entries[e.id] } : e)));
     setNote(local.current.note ?? state.data.session.note ?? "");
@@ -188,6 +244,8 @@ export default function SessionBoard({ sessionId, me }) {
     dirty.current.add(id); setEntries(es => es.map(e => (e.id === id ? { ...e, ...p } : e))); setSaveState("dirty");
   };
   const changeNote = text => { local.current.note = text; saveLocal(); setNote(text); };
+  // What was tapped and when, kept on this device for the length of the session.
+  const logAct = text => { local.current.log = [...local.current.log, { at: new Date().toISOString(), text }].slice(-300); saveLocal(); setLog(local.current.log); };
 
   return (
     <Loader state={state}>{({ session, client, targets, codes, curricula }) => {
@@ -225,33 +283,59 @@ export default function SessionBoard({ sessionId, me }) {
             </span>); })}</div></div>}
         <input className="input" style={{ margin: 0 }} placeholder="Komentar untuk target ini" value={en.comment || ""} disabled={ro} onChange={ev => patch(en.id, { comment: ev.target.value })} />
       </> : <div className="small muted">Dilewati pada sesi ini, tidak masuk catatan.</div>;
-      // Board: standalone targets as cards, items of a grouped target together in one wide card.
-      const card = (en, inGroup) => { const tt = byId[en.target_id], mm = metric(tt, en.data); return (
-        <section key={en.id} className={"tcard" + (inGroup ? " sub" : "") + (en.recorded ? "" : " skip") + (en.recorded && mm.hasData ? (mm.success ? " hit" : " has") : "")}>
-          <div className="tcard-h">
-            <div className="grow">
-              {!inGroup && <div className="row small muted" style={{ gap: 6 }}><span className="cdot" style={{ background: cur[tt.curriculum_id]?.color || "#C3CCD8" }} />{cur[tt.curriculum_id]?.name || "Tanpa curriculum"}{tt.status === "mastered" && ", maintenance"}</div>}
-              <b className="tcard-t">{tt.title}</b>
-              {!inGroup && <div className="small muted">{goalText(tt)}</div>}
-            </div>
-            {!ro && <label className="switch small" title="Matikan untuk melewati target ini pada sesi ini"><input type="checkbox" checked={en.recorded} onChange={() => patch(en.id, { recorded: !en.recorded })} />Catat</label>}
-          </div>
-          {body(en, tt, mm)}
-        </section>); };
+      // Board: one card per target. A grouped target is one card that pages through its items.
       const blocks = [];
-      shown.forEach(en => { const g = byId[en.target_id].group_id; const last = blocks.at(-1);
+      shown.forEach(en => { const g = byId[en.target_id].group_id;
         if (g && byId[g]) { const hit = blocks.find(b => b.group === g); hit ? hit.entries.push(en) : blocks.push({ group: g, entries: [en] }); }
-        else blocks.push({ entry: en }); });
+        else blocks.push({ entries: [en] }); });
+      const boardCard = b => {
+        const group = b.group ? byId[b.group] : null;
+        const page = group ? Math.min(pages[b.group] || 0, b.entries.length - 1) : 0;
+        const en = b.entries[page], tt = byId[en.target_id], mm = metric(tt, en.data);
+        const tiles = tilesFor(tt, en.data);
+        const name = group ? `${group.title}: ${tt.title}` : tt.title;
+        const tap = (tile, dir) => { patch(en.id, { data: dir > 0 ? tile.inc() : tile.dec() }); logAct(`${name}: ${tile.name} ${dir > 0 ? "+1" : "−1"}`); };
+        const go2 = i => setPages(ps => ({ ...ps, [b.group]: (i + b.entries.length) % b.entries.length }));
+        return (
+          <section key={b.group || en.id} className={"bcard" + (en.recorded ? "" : " off")} style={{ "--c": cur[(group || tt).curriculum_id]?.color || "#C3CCD8" }}>
+            <div className="bcard-bar">
+              <button className="ic" aria-label={`Detail ${name}`} onClick={() => setModal({ detail: tt, group })}><IcoInfo /></button>
+              <button className={"ic" + (en.comment ? " dot" : "")} aria-label={`Komentar ${name}`} onClick={() => setOpenNote(openNote === en.id ? null : en.id)}><IcoNote /></button>
+              <label className="tgl" title="Matikan untuk melewati target ini pada sesi ini"><input type="checkbox" aria-label={`Catat ${name}`} checked={en.recorded} disabled={ro} onChange={() => patch(en.id, { recorded: !en.recorded })} /><span /></label>
+            </div>
+            <div className="bcard-body">
+              <div className="small muted">{cur[(group || tt).curriculum_id]?.name || "Tanpa curriculum"}{tt.status === "mastered" && ", maintenance"}</div>
+              <b className="bcard-t">{group ? group.title : tt.title}</b>
+              {group && <div className="bcard-item"><button className="ic" aria-label="Item sebelumnya" onClick={() => go2(page - 1)}>‹</button><span>{tt.title}</span><button className="ic" aria-label="Item berikutnya" onClick={() => go2(page + 1)}>›</button></div>}
+              {openNote === en.id && <textarea className="input" style={{ margin: 0, minHeight: 60 }} autoFocus placeholder="Komentar untuk target ini" value={en.comment || ""} disabled={ro} onChange={ev => patch(en.id, { comment: ev.target.value })} />}
+              {!en.recorded ? <div className="small muted bcard-skip">Dilewati pada sesi ini</div>
+                : tiles ? <div className="tiles">{tiles.map(tile => (
+                    <div key={tile.key} className="tile-w">
+                      <button className={"tile" + (tile.count || tile.zero ? " on" : "")} style={{ "--k": tile.color }} disabled={ro} onClick={() => tap(tile, 1)} aria-label={`${tile.name}, ${tile.count}`}>
+                        <small>{tile.label}</small><span>{tile.mark ? (tile.count ? "✓" : "+") : tile.count || "+"}</span></button>
+                      <button className="tile-dec" disabled={ro || !tile.count} onClick={() => tap(tile, -1)} aria-label={`Kurangi ${tile.name}`}>−</button>
+                    </div>))}</div>
+                : <div className="bcard-rec"><Recorder target={tt} data={en.data} ro={ro} set={data => patch(en.id, { data })} timer={timers[en.id] || null} setTimer={v => setTimers(ts => ({ ...ts, [en.id]: v }))} /></div>}
+              {group && <div className="pager">{b.entries.map((x, i) => { const xm = metric(byId[x.target_id], x.data); return (
+                <button key={x.id} className={(i === page ? "on" : "") + (x.recorded && xm.hasData ? (xm.success ? " hit" : " has") : "")} aria-label={`Item ${i + 1}: ${byId[x.target_id].title}`} onClick={() => go2(i)} />); })}</div>}
+            </div>
+            <div className="bcard-foot">
+              <span>Goal: <b>{goalText(tt)}</b></span>
+              <span className="bcard-res" style={{ color: !mm.hasData ? "var(--muted)" : mm.success ? "var(--ok)" : "#B7600A" }}>{en.recorded && mm.hasData ? mm.display : ""}</span>
+            </div>
+          </section>);
+      };
       const saveText = ro ? "Sesi selesai, hanya bisa dilihat" : saveState === "saved" ? "Tersimpan" : saveState === "error" ? "Tersimpan di perangkat ini, menunggu sinyal" : "Menyimpan";
       return (
         <div className="sess">
           <div className="sess-top">
             <button className="btn sm" onClick={() => go(`/clients/${client.id}/sessions`)}>Keluar dari sesi</button>
-            <div className="grow"><b>{client.full_name}</b><div className="sub">{fmtDate(session.session_date)}, {saveText}</div></div>
+            <div className="grow"><b>{client.full_name}</b><div className="sub">{ro ? "Selesai" : "Merekam"} <Elapsed since={session.started_at} until={session.ended_at} />, {fmtDate(session.session_date)}, {saveText}</div></div>
             <div className="viewsw" role="group" aria-label="Tampilan sesi">
               <button className={view === "board" ? "on" : ""} onClick={() => setView("board")}>Papan</button>
               <button className={view === "focus" ? "on" : ""} onClick={() => setView("focus")}>Fokus</button>
             </div>
+            <button className="btn sm" onClick={() => setModal("activity")}>Aktivitas</button>
             {!ro && <>
               <button className="btn sm" onClick={() => setModal("add")}>Tambah target</button>
               <button className="btn sm" onClick={() => setModal({ antecedent: "", behavior: "", consequence: "", reason: "" })}>Catat ABC</button>
@@ -260,21 +344,22 @@ export default function SessionBoard({ sessionId, me }) {
           </div>
           {error && <div className="err" style={{ margin: 12 }}>{error}</div>}
           {saveState === "error" && <div className="info" style={{ margin: 12 }}>Sinyal terputus. Data sesi aman di perangkat ini dan dikirim otomatis saat sinyal kembali. <a onClick={() => setSaveState("dirty")}>Kirim sekarang</a></div>}
-          {view === "board" && <div className="board">
-            {blocks.map(b => b.entry ? card(b.entry, false) : (() => { const g = byId[b.group]; const done = b.entries.filter(en => { const mm = metric(byId[en.target_id], en.data); return en.recorded && mm.hasData; }).length; return (
-              <section key={b.group} className="tgcard">
-                <div className="tcard-h">
-                  <div className="grow">
-                    <div className="row small muted" style={{ gap: 6 }}><span className="cdot" style={{ background: cur[g.curriculum_id]?.color || "#C3CCD8" }} />{cur[g.curriculum_id]?.name || "Tanpa curriculum"}, grup target</div>
-                    <b className="tcard-t">{g.title}</b>
-                    <div className="small muted">{goalText(g)}, tiap item</div>
-                  </div>
-                  <span className="small muted">{done} dari {b.entries.length} item terisi</span>
-                </div>
-                <div className="tgitems">{b.entries.map(en => card(en, true))}</div>
-              </section>); })())}
-            {!shown.length && <div className="card muted">Belum ada target di sesi ini. Pilih Tambah target.</div>}
-          </div>}
+          {view === "board" && <>
+            <div className="sess-tabs" role="tablist">
+              <button role="tab" aria-selected={tab === "targets"} className={tab === "targets" ? "on" : ""} onClick={() => setTab("targets")}>Target</button>
+              <button role="tab" aria-selected={tab === "comments"} className={tab === "comments" ? "on" : ""} onClick={() => setTab("comments")}>Komentar</button>
+            </div>
+            {tab === "targets" && <div className="board">
+              {blocks.map(boardCard)}
+              {!shown.length && <div className="card muted">Belum ada target di sesi ini. Pilih Tambah target.</div>}
+            </div>}
+            {tab === "comments" && <div className="board-notes">
+              <Field label="Catatan sesi"><textarea className="long" style={{ minHeight: 120 }} value={note} disabled={ro} onChange={ev => changeNote(ev.target.value)} placeholder="Kondisi anak, hal yang perlu diketahui terapis berikutnya" /></Field>
+              {shown.map(en => { const tt = byId[en.target_id]; return (
+                <Field key={en.id} label={tt.group_id && byId[tt.group_id] ? `${byId[tt.group_id].title}: ${tt.title}` : tt.title}>
+                  <input value={en.comment || ""} disabled={ro} placeholder="Komentar untuk target ini" onChange={ev => patch(en.id, { comment: ev.target.value })} /></Field>); })}
+            </div>}
+          </>}
           {view === "focus" && <div className="sess-body">
             <nav className="rail" aria-label="Target sesi ini">{shown.map((en, i) => {
               const tt = byId[en.target_id], mm = metric(tt, en.data);
@@ -313,7 +398,19 @@ export default function SessionBoard({ sessionId, me }) {
             <Field label="Catatan sesi"><textarea value={note} onChange={ev => changeNote(ev.target.value)} placeholder="Kondisi anak, hal yang perlu diketahui terapis berikutnya" /></Field>
             <button className="btn green lg" disabled={busy} onClick={finish}>{busy ? "Menyimpan" : "Simpan dan akhiri sesi"}</button>
           </Modal>}
-          {modal && typeof modal === "object" && <Modal title="Catat ABC data" onClose={() => setModal(null)}>
+          {modal === "activity" && <Modal title="Aktivitas sesi ini" onClose={() => setModal(null)}>
+            {log.length ? <table className="t"><tbody>{[...log].reverse().map((l, i) => (
+              <tr key={i}><td className="muted" style={{ whiteSpace: "nowrap" }}>{new Date(l.at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</td><td>{l.text}</td></tr>))}</tbody></table>
+              : <div className="muted">Belum ada ketukan yang tercatat di perangkat ini.</div>}
+          </Modal>}
+          {modal?.detail && <Modal title={modal.group ? `${modal.group.title}: ${modal.detail.title}` : modal.detail.title} onClose={() => setModal(null)}>
+            <div className="small muted">{cur[modal.detail.curriculum_id]?.name || "Tanpa curriculum"}, {METHODS[modal.detail.method]}</div>
+            <p><b>Goal:</b> {goalText(modal.detail)}</p>
+            {modal.detail.clinical_description && <p><span className="small muted">Clinical description</span><br />{modal.detail.clinical_description}</p>}
+            {modal.detail.simplified_description && <p><span className="small muted">Simplified description</span><br />{modal.detail.simplified_description}</p>}
+            {modal.detail.method === "prompting" && <div className="row">{(modal.detail.prompt_codes || []).map(pc => <span key={pc.code} className="pill" style={{ background: pc.color, color: "#fff" }}>{pc.code} {pc.name}</span>)}</div>}
+          </Modal>}
+          {modal && typeof modal === "object" && !modal.detail && <Modal title="Catat ABC data" onClose={() => setModal(null)}>
             <form onSubmit={ev => { ev.preventDefault(); act(async () => { await run(supabase.from("abc_records").insert({ ...modal, client_id: client.id, session_id: session.id, staff_id: me.id })); setModal(null); }); }}>
               <Field label="Antecedent (apa yang terjadi sebelumnya)"><textarea required value={modal.antecedent} onChange={ev => setModal({ ...modal, antecedent: ev.target.value })} /></Field>
               <Field label="Behavior"><textarea required value={modal.behavior} onChange={ev => setModal({ ...modal, behavior: ev.target.value })} /></Field>
