@@ -19,7 +19,7 @@ function blankReport(id, client, targets, me) {
       intro: `Kepada Orang Tua ${client.full_name},\n\nBerikut adalah laporan perkembangan ${name} selama mengikuti terapi di Above and Beyond. Setiap target dan kemajuannya pada periode ini dijelaskan pada halaman berikutnya, dilengkapi grafik data sesi.`,
       closing: "Untuk pertanyaan lebih lanjut mengenai laporan ini, silakan menghubungi admin Above and Beyond.",
       signer: me.full_name, signer_title: "", notes: {},
-      target_ids: targets.filter(t => ["in_acquisition", "mastered"].includes(t.status)).map(t => t.id),
+      target_ids: targets.filter(t => t.kind !== "group" && ["in_acquisition", "mastered"].includes(t.status)).map(t => t.id),
     },
   };
 }
@@ -93,7 +93,7 @@ function Editor({ d, draftKeyName, clientId }) {
   const byId = Object.fromEntries(targets.map(t => [t.id, t]));
   const cur = Object.fromEntries(curricula.map(c => [c.id, c]));
   const included = ids.map(id => byId[id]).filter(Boolean);
-  const excluded = targets.filter(t => !ids.includes(t.id) && t.status !== "discontinued");
+  const excluded = targets.filter(t => t.kind !== "group" && !ids.includes(t.id) && t.status !== "discontinued");
   const notes = v.body.notes || {};
   const badDates = v.date_from > v.date_to;
 

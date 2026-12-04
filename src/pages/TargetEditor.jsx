@@ -46,7 +46,11 @@ export default function TargetEditor({ mode, initial, clientId, curricula, promp
         onSaved(await run(supabase.from("targets").update(row).eq("id", initial.id).select().single()));
       } else {
         row = { ...row, client_id: clientId, ...statusPatch("pending", f.status, todayStr()) };
-        onSaved(await run(supabase.from("targets").insert(row).select().single()));
+        const items = f.group ? [...new Set((f.items || "").split("\n").map(x => x.trim()).filter(Boolean))] : [];
+        if (f.group && !items.length) throw new Error("Tulis minimal satu item untuk grup ini, satu per baris.");
+        const made = await run(supabase.from("targets").insert(f.group ? { ...row, kind: "group", next_target_id: null } : row).select().single());
+        if (f.group) await run(supabase.from("targets").insert(items.map(title => ({ ...row, title, group_id: made.id, next_target_id: null }))));
+        onSaved(made);
       }
     });
   };
@@ -70,6 +74,10 @@ export default function TargetEditor({ mode, initial, clientId, curricula, promp
           {mode === "client" && <Field label="Status"><select value={f.status} onChange={e => set("status", e.target.value)}>
             {Object.entries(STATUSES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></Field>}
         </div>
+        {mode === "client" && !initial?.id && <>
+          <label className="switch" style={{ marginBottom: 10 }}><input type="checkbox" checked={!!f.group} onChange={e => set("group", e.target.checked)} />Grup target: beberapa item dengan cara pencatatan yang sama, dicatat dan dikuasai satu per satu</label>
+          {f.group && <Field label="Item dalam grup, satu per baris"><textarea className="long" style={{ minHeight: 140 }} value={f.items || ""} onChange={e => set("items", e.target.value)} placeholder={"tidur\nberdiri\nduduk"} /></Field>}
+        </>}
         <Field label="Clinical description (untuk terapis & supervisor)"><textarea value={f.clinical_description || ""} onChange={e => set("clinical_description", e.target.value)} /></Field>
         <Field label="Simplified description (untuk orang tua, dipakai di laporan)"><textarea value={f.simplified_description || ""} onChange={e => set("simplified_description", e.target.value)} /></Field>
 

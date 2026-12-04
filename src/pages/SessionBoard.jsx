@@ -130,6 +130,9 @@ export default function SessionBoard({ sessionId, me }) {
   const [saveState, setSaveState] = useState("saved");
   const [modal, setModal] = useState(null);
   const [active, setActive] = useState(0);
+  // "board" shows every target at once; "focus" shows one at a time. Remembered per device.
+  const [view, setViewState] = useState(() => { try { return localStorage.getItem("ab:session-view") || "board"; } catch { return "board"; } });
+  const setView = v => { try { localStorage.setItem("ab:session-view", v); } catch { /* ignore */ } setViewState(v); };
   const [timers, setTimers] = useState({});
   const dirty = useRef(new Set());
   const latest = useRef([]);
@@ -202,17 +205,53 @@ export default function SessionBoard({ sessionId, me }) {
         removeDraft(localKey);
         go(`/clients/${client.id}/overview`);
       });
-      const offBoard = targets.filter(x => x.status !== "discontinued" && !entries.some(en => en.target_id === x.id));
+      const offBoard = targets.filter(x => x.kind !== "group" && x.status !== "discontinued" && !entries.some(en => en.target_id === x.id));
       const addTarget = x => act(async () => {
         const row = await run(supabase.from("session_entries").insert({ session_id: session.id, target_id: x.id, data: {} }).select().single());
         setEntries(es => [...es, row]); setActive(shown.length); setModal(null);
       });
+      // What gets recorded for one target: result line, recorder, behaviors, comment.
+      const body = (en, tt, mm) => en.recorded ? <>
+        <div className="focus-result" style={{ color: !mm.hasData ? "var(--muted)" : mm.success ? "var(--ok)" : "#B7600A" }}>
+          {mm.hasData ? `${mm.display}, ${mm.success ? "kriteria tercapai" : "belum tercapai"}` : "Belum ada data"}
+        </div>
+        <Recorder target={tt} data={en.data} ro={ro} set={data => patch(en.id, { data })} timer={timers[en.id] || null} setTimer={v => setTimers(ts => ({ ...ts, [en.id]: v }))} />
+        {tt.track_behaviors && codes.length > 0 && <div>
+          <div className="small muted" style={{ marginBottom: 4 }}>Problem behavior selama target ini</div>
+          <div className="row">{codes.map(c => { const v = Number(en.data?.behaviors?.[c.code]) || 0; return (
+            <span key={c.code} className="row" style={{ gap: 4 }}>
+              <button className="btn sm" title={c.name} disabled={ro} onClick={() => patch(en.id, { data: { ...en.data, behaviors: { ...en.data?.behaviors, [c.code]: v + 1 } } })}>{c.code} {v}</button>
+              {!ro && v > 0 && <a onClick={() => patch(en.id, { data: { ...en.data, behaviors: { ...en.data?.behaviors, [c.code]: v - 1 } } })}>kurangi</a>}
+            </span>); })}</div></div>}
+        <input className="input" style={{ margin: 0 }} placeholder="Komentar untuk target ini" value={en.comment || ""} disabled={ro} onChange={ev => patch(en.id, { comment: ev.target.value })} />
+      </> : <div className="small muted">Dilewati pada sesi ini, tidak masuk catatan.</div>;
+      // Board: standalone targets as cards, items of a grouped target together in one wide card.
+      const card = (en, inGroup) => { const tt = byId[en.target_id], mm = metric(tt, en.data); return (
+        <section key={en.id} className={"tcard" + (inGroup ? " sub" : "") + (en.recorded ? "" : " skip") + (en.recorded && mm.hasData ? (mm.success ? " hit" : " has") : "")}>
+          <div className="tcard-h">
+            <div className="grow">
+              {!inGroup && <div className="row small muted" style={{ gap: 6 }}><span className="cdot" style={{ background: cur[tt.curriculum_id]?.color || "#C3CCD8" }} />{cur[tt.curriculum_id]?.name || "Tanpa curriculum"}{tt.status === "mastered" && ", maintenance"}</div>}
+              <b className="tcard-t">{tt.title}</b>
+              {!inGroup && <div className="small muted">{goalText(tt)}</div>}
+            </div>
+            {!ro && <label className="switch small" title="Matikan untuk melewati target ini pada sesi ini"><input type="checkbox" checked={en.recorded} onChange={() => patch(en.id, { recorded: !en.recorded })} />Catat</label>}
+          </div>
+          {body(en, tt, mm)}
+        </section>); };
+      const blocks = [];
+      shown.forEach(en => { const g = byId[en.target_id].group_id; const last = blocks.at(-1);
+        if (g && byId[g]) { const hit = blocks.find(b => b.group === g); hit ? hit.entries.push(en) : blocks.push({ group: g, entries: [en] }); }
+        else blocks.push({ entry: en }); });
       const saveText = ro ? "Sesi selesai, hanya bisa dilihat" : saveState === "saved" ? "Tersimpan" : saveState === "error" ? "Tersimpan di perangkat ini, menunggu sinyal" : "Menyimpan";
       return (
         <div className="sess">
           <div className="sess-top">
             <button className="btn sm" onClick={() => go(`/clients/${client.id}/sessions`)}>Keluar dari sesi</button>
             <div className="grow"><b>{client.full_name}</b><div className="sub">{fmtDate(session.session_date)}, {saveText}</div></div>
+            <div className="viewsw" role="group" aria-label="Tampilan sesi">
+              <button className={view === "board" ? "on" : ""} onClick={() => setView("board")}>Papan</button>
+              <button className={view === "focus" ? "on" : ""} onClick={() => setView("focus")}>Fokus</button>
+            </div>
             {!ro && <>
               <button className="btn sm" onClick={() => setModal("add")}>Tambah target</button>
               <button className="btn sm" onClick={() => setModal({ antecedent: "", behavior: "", consequence: "", reason: "" })}>Catat ABC</button>
@@ -221,13 +260,28 @@ export default function SessionBoard({ sessionId, me }) {
           </div>
           {error && <div className="err" style={{ margin: 12 }}>{error}</div>}
           {saveState === "error" && <div className="info" style={{ margin: 12 }}>Sinyal terputus. Data sesi aman di perangkat ini dan dikirim otomatis saat sinyal kembali. <a onClick={() => setSaveState("dirty")}>Kirim sekarang</a></div>}
-          <div className="sess-body">
+          {view === "board" && <div className="board">
+            {blocks.map(b => b.entry ? card(b.entry, false) : (() => { const g = byId[b.group]; const done = b.entries.filter(en => { const mm = metric(byId[en.target_id], en.data); return en.recorded && mm.hasData; }).length; return (
+              <section key={b.group} className="tgcard">
+                <div className="tcard-h">
+                  <div className="grow">
+                    <div className="row small muted" style={{ gap: 6 }}><span className="cdot" style={{ background: cur[g.curriculum_id]?.color || "#C3CCD8" }} />{cur[g.curriculum_id]?.name || "Tanpa curriculum"}, grup target</div>
+                    <b className="tcard-t">{g.title}</b>
+                    <div className="small muted">{goalText(g)}, tiap item</div>
+                  </div>
+                  <span className="small muted">{done} dari {b.entries.length} item terisi</span>
+                </div>
+                <div className="tgitems">{b.entries.map(en => card(en, true))}</div>
+              </section>); })())}
+            {!shown.length && <div className="card muted">Belum ada target di sesi ini. Pilih Tambah target.</div>}
+          </div>}
+          {view === "focus" && <div className="sess-body">
             <nav className="rail" aria-label="Target sesi ini">{shown.map((en, i) => {
               const tt = byId[en.target_id], mm = metric(tt, en.data);
               return (
                 <button key={en.id} className={"rail-item" + (i === idx ? " on" : "") + (en.recorded ? "" : " skip")} onClick={() => setActive(i)}>
                   <span className={"mark" + (en.recorded && mm.hasData ? (mm.success ? " hit" : " has") : "")} />
-                  <span><b>{tt.title}</b><span className="res">{timers[en.id] ? "Timer berjalan" : !en.recorded ? "Dilewati" : mm.hasData ? mm.display : "Belum ada data"}</span></span>
+                  <span><b>{tt.group_id && byId[tt.group_id] ? `${byId[tt.group_id].title}: ${tt.title}` : tt.title}</b><span className="res">{timers[en.id] ? "Timer berjalan" : !en.recorded ? "Dilewati" : mm.hasData ? mm.display : "Belum ada data"}</span></span>
                 </button>);
             })}</nav>
             {e ? (
@@ -237,20 +291,7 @@ export default function SessionBoard({ sessionId, me }) {
                   <h1>{t.title}</h1>
                   <div className="small muted">Kriteria: {goalText(t)}</div>
                 </div>
-                {e.recorded ? <>
-                  <div className="focus-result" style={{ color: !m.hasData ? "var(--muted)" : m.success ? "var(--ok)" : "#B7600A" }}>
-                    {m.hasData ? `${m.display}, ${m.success ? "kriteria tercapai" : "belum tercapai"}` : "Belum ada data"}
-                  </div>
-                  <Recorder target={t} data={e.data} ro={ro} set={data => patch(e.id, { data })} timer={timers[e.id] || null} setTimer={v => setTimers(ts => ({ ...ts, [e.id]: v }))} />
-                  {t.track_behaviors && codes.length > 0 && <div>
-                    <div className="small muted" style={{ marginBottom: 4 }}>Problem behavior selama target ini</div>
-                    <div className="row">{codes.map(c => { const v = Number(e.data?.behaviors?.[c.code]) || 0; return (
-                      <span key={c.code} className="row" style={{ gap: 4 }}>
-                        <button className="btn sm" title={c.name} disabled={ro} onClick={() => patch(e.id, { data: { ...e.data, behaviors: { ...e.data?.behaviors, [c.code]: v + 1 } } })}>{c.code} {v}</button>
-                        {!ro && v > 0 && <a onClick={() => patch(e.id, { data: { ...e.data, behaviors: { ...e.data?.behaviors, [c.code]: v - 1 } } })}>kurangi</a>}
-                      </span>); })}</div></div>}
-                  <input className="input" style={{ margin: 0 }} placeholder="Komentar untuk target ini" value={e.comment || ""} disabled={ro} onChange={ev => patch(e.id, { comment: ev.target.value })} />
-                </> : <div className="card muted">Target ini dilewati pada sesi ini dan tidak akan masuk catatan.</div>}
+                {body(e, t, m)}
                 <div className="focus-nav">
                   <button className="btn" disabled={idx === 0} onClick={() => setActive(idx - 1)}>Sebelumnya</button>
                   {!ro && <button className="btn" onClick={() => patch(e.id, { recorded: !e.recorded })}>{e.recorded ? "Lewati target ini" : "Catat target ini"}</button>}
@@ -258,16 +299,16 @@ export default function SessionBoard({ sessionId, me }) {
                 </div>
               </section>
             ) : <section className="focus"><div className="card muted">Belum ada target di sesi ini. Pilih Tambah target.</div></section>}
-          </div>
+          </div>}
           {modal === "add" && <Modal title="Tambah target ke sesi" onClose={() => setModal(null)}>
             {offBoard.length ? <div className="list">{offBoard.map(x => (
-              <div key={x.id} className="item click" onClick={() => addTarget(x)}><div className="grow"><b>{x.title}</b><div className="small muted">{METHODS[x.method]}</div></div><StatusPill status={x.status} /></div>))}</div>
+              <div key={x.id} className="item click" onClick={() => addTarget(x)}><div className="grow"><b>{x.group_id && byId[x.group_id] ? `${byId[x.group_id].title}: ${x.title}` : x.title}</b><div className="small muted">{METHODS[x.method]}</div></div><StatusPill status={x.status} /></div>))}</div>
               : <div className="muted">Semua target klien ini sudah ada di sesi.</div>}
           </Modal>}
           {modal === "end" && <Modal title="Periksa sebelum mengakhiri" onClose={() => setModal(null)}>
             {error && <div className="err">{error}</div>}
             <table className="t" style={{ marginBottom: 12 }}><tbody>{shown.map(en => { const tt = byId[en.target_id], mm = metric(tt, en.data); const saved = en.recorded && mm.hasData; return (
-              <tr key={en.id}><td><b>{tt.title}</b></td><td>{saved ? mm.display : <span className="muted">{en.recorded ? "Tanpa data, tidak disimpan" : "Dilewati"}</span>}</td>
+              <tr key={en.id}><td><b>{tt.group_id && byId[tt.group_id] ? `${byId[tt.group_id].title}: ${tt.title}` : tt.title}</b></td><td>{saved ? mm.display : <span className="muted">{en.recorded ? "Tanpa data, tidak disimpan" : "Dilewati"}</span>}</td>
                 <td>{saved && (mm.success ? <span style={{ color: "var(--ok)", fontWeight: 600 }}>Tercapai</span> : "Belum")}</td></tr>); })}</tbody></table>
             <Field label="Catatan sesi"><textarea value={note} onChange={ev => changeNote(ev.target.value)} placeholder="Kondisi anak, hal yang perlu diketahui terapis berikutnya" /></Field>
             <button className="btn green lg" disabled={busy} onClick={finish}>{busy ? "Menyimpan" : "Simpan dan akhiri sesi"}</button>

@@ -111,8 +111,10 @@ function Sessions({ ctx }) {
 
 function Overview({ ctx }) {
   const { client, targets } = ctx;
-  const running = targets.filter(t => t.status === "in_acquisition");
-  const mastered = targets.filter(t => t.status === "mastered");
+  const items = targets.filter(t => t.kind !== "group");
+  const groupName = Object.fromEntries(targets.filter(t => t.kind === "group").map(t => [t.id, t.title]));
+  const running = items.filter(t => t.status === "in_acquisition");
+  const mastered = items.filter(t => t.status === "mastered");
   const state = useLoad(async () => {
     const [recs, history] = await Promise.all([
       run(supabase.from("recommendations").select("*").eq("client_id", client.id).order("created_at", { ascending: false })),
@@ -152,7 +154,7 @@ function Overview({ ctx }) {
           <div className="stats">
             <div className="stat"><b>{running.length}</b>Program berjalan</div>
             <div className="stat s-ok"><b>{mastered.length}</b>Sudah mastered</div>
-            <div className="stat s-wait"><b>{targets.filter(t => t.status === "pending").length}</b>Menunggu giliran</div>
+            <div className="stat s-wait"><b>{items.filter(t => t.status === "pending").length}</b>Menunggu giliran</div>
             <div className="stat s-due"><b>{due.length}</b>Maintenance jatuh tempo</div>
           </div>
           <div className="card">
@@ -161,7 +163,7 @@ function Overview({ ctx }) {
               const p = masteryProgress(t, history[t.id] || []);
               return (
                 <div key={t.id} className="item click cbar" style={{ "--c": cur[t.curriculum_id]?.color || "#C3CCD8" }} onClick={() => go(`/clients/${client.id}/program/${t.id}`)}>
-                  <div className="grow"><b>{t.title}</b><div className="small muted">{goalText(t)}</div></div>
+                  <div className="grow"><b>{t.group_id ? `${groupName[t.group_id] || "Grup"}: ${t.title}` : t.title}</b><div className="small muted">{goalText(t)}</div></div>
                   <Dots recent={p.recent} />
                   {t.rec_rule !== "off" && <span className="toward" title="Sesi yang sudah memenuhi kriteria menuju mastery">
                     {p.need <= 8 && <span className="steps" aria-hidden="true">{Array.from({ length: p.need }, (_, i) => <i key={i} className={i < p.done ? "y" : ""} />)}</span>}
@@ -174,7 +176,7 @@ function Overview({ ctx }) {
             {due.map(t => <div key={t.id}>{t.title}</div>)}</div>}
           <div className="card">
             <h2>Target mastered dari waktu ke waktu</h2>
-            <div className="chart" dangerouslySetInnerHTML={{ __html: chartSvg({ series: [{ name: "Mastered", color: "#1E75BC", points: cumulativeMastered(targets) }], yLabel: "Jumlah kumulatif" }) }} />
+            <div className="chart" dangerouslySetInnerHTML={{ __html: chartSvg({ series: [{ name: "Mastered", color: "#1E75BC", points: cumulativeMastered(items) }], yLabel: "Jumlah kumulatif" }) }} />
           </div>
           {past.length > 0 && <div className="card">
             <div className="row spread"><h2 style={{ margin: 0 }}>Riwayat keputusan ({past.length})</h2><button className="btn sm" onClick={() => setShowPast(!showPast)}>{showPast ? "Sembunyikan" : "Tampilkan"}</button></div>
@@ -218,11 +220,11 @@ export default function ClientDetail({ clientId, tab, sub, me }) {
               <h1>{c.full_name}</h1>
               <div className="small muted">{[c.date_of_birth && ageText(c.date_of_birth), CLIENT_STATUSES[c.status], team.length ? `Terapis: ${team.join(", ")}` : "Belum ada terapis ditugaskan"].filter(Boolean).join(", ")}</div>
             </div>
-            {d.openSession || d.targets.some(t => t.status === "in_acquisition" || (t.status === "mastered" && t.maintenance?.enabled))
+            {d.openSession || d.targets.some(t => t.kind !== "group" && (t.status === "in_acquisition" || (t.status === "mastered" && t.maintenance?.enabled)))
               ? <button className="btn gold lg" disabled={busy} onClick={() => act(async () => go(`/session/${await startSession(c, d.targets, me)}`))}>{d.openSession ? "Lanjutkan sesi" : "Mulai sesi"}</button>
               : <button className="btn gold lg" onClick={() => go(`/clients/${clientId}/program`)}>Pilih program dulu</button>}
           </div>
-          {!d.openSession && !d.targets.some(t => t.status === "in_acquisition") && tab !== "program" && (
+          {!d.openSession && !d.targets.some(t => t.kind !== "group" && t.status === "in_acquisition") && tab !== "program" && (
             <div className="info">{d.targets.length
               ? <>Belum ada program yang sedang diajarkan. Buka <a onClick={() => go(`/clients/${clientId}/program`)}>Program</a> dan pilih Mulai ajarkan pada target yang ingin dimasukkan ke sesi.</>
               : <>Klien ini belum punya program. Buka <a onClick={() => go(`/clients/${clientId}/program`)}>Program</a>, lalu ambil target dari databank atau buat target baru. Setelah itu sesi bisa dimulai.</>}</div>)}

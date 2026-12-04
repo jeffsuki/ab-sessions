@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { supabase, run } from "../supabase.js";
 import { useLoad, Loader, Modal, Field, StatusPill, Pill, go, useAction } from "../lib/ui.jsx";
-import { METHODS, STATUSES, STATUS_ORDER, goalText, metric, statusPatch, todayStr, fmtDate } from "../lib/logic.js";
+import { METHODS, STATUSES, STATUS_ORDER, goalText, metric, statusPatch, todayStr, fmtDate, isItem } from "../lib/logic.js";
 import { loadHistory } from "../lib/data.js";
 import { chartSvg, targetChart } from "../lib/chart.js";
 import TargetEditor from "./TargetEditor.jsx";
@@ -140,6 +140,49 @@ function TargetDetail({ target, ctx }) {
   );
 }
 
+// A grouped target: one teaching goal split into items that are recorded and mastered one by one.
+function GroupDetail({ group, ctx }) {
+  const [item, setItem] = useState("");
+  const { error, act } = useAction();
+  const cur = ctx.curricula.find(c => c.id === group.curriculum_id);
+  const kids = ctx.targets.filter(t => t.group_id === group.id).sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || a.title.localeCompare(b.title));
+  const { id, created_at, kind, group_id, title, status, introduced_at, paused_at, reintroduced_at, mastered_at, discontinued_at, ...shared } = group;
+  const add = e => { e.preventDefault(); const names = [...new Set(item.split(",").map(x => x.trim()).filter(Boolean))]; if (!names.length) return;
+    act(async () => { await run(supabase.from("targets").insert(names.map(n => ({ ...shared, title: n, group_id: group.id, status: "pending" })))); setItem(""); await ctx.reload(); }); };
+  const setAll = (from, to) => act(async () => { for (const k of kids.filter(x => x.status === from)) await run(supabase.from("targets").update(statusPatch(from, to, todayStr())).eq("id", k.id)); await ctx.reload(); });
+  const remove = () => { if (window.confirm(`Hapus grup "${group.title}" beserta ${kids.length} item dan seluruh datanya?`)) act(async () => { await run(supabase.from("targets").delete().eq("id", group.id)); go(`/clients/${ctx.client.id}/program`); await ctx.reload(); }); };
+  const count = s => kids.filter(k => k.status === s).length;
+  return (
+    <>
+      <a className="small" onClick={() => go(`/clients/${ctx.client.id}/program`)}>Kembali ke semua program</a>
+      <div className="card" style={{ marginTop: 8 }}>
+        <div className="row spread">
+          <div><div className="row small muted" style={{ gap: 6 }}><span className="cdot" style={{ background: cur?.color || "#C3CCD8" }} />{cur?.name || "Tanpa curriculum"}, grup target, {METHODS[group.method]}</div><h1>{group.title}</h1></div>
+          <button className="btn sm danger" onClick={remove}>Hapus grup</button>
+        </div>
+        {error && <div className="err" style={{ marginTop: 10 }}>{error}</div>}
+        <p className="small muted">Kriteria tiap item: {goalText(group)}. {group.simplified_description}</p>
+        <div className="row small muted"><span>{kids.length} item</span><span>{count("in_acquisition")} sedang diajarkan</span><span>{count("pending")} menunggu</span><span>{count("mastered")} mastered</span></div>
+        <div className="row" style={{ marginTop: 12 }}>
+          {count("pending") > 0 && <button className="btn sm" onClick={() => setAll("pending", "in_acquisition")}>Mulai ajarkan semua yang menunggu</button>}
+        </div>
+      </div>
+      <div className="card">
+        <h2>Item</h2>
+        <div className="list">{kids.map(k => (
+          <div key={k.id} className="item click" onClick={() => go(`/clients/${ctx.client.id}/program/${k.id}`)}>
+            <div className="grow"><b>{k.title}</b><div className="small muted">{k.mastered_at ? `Mastered ${fmtDate(k.mastered_at)}` : k.introduced_at ? `Diajarkan sejak ${fmtDate(k.introduced_at)}` : "Belum diajarkan"}</div></div>
+            <StatusPill status={k.status} />
+          </div>))}</div>
+        <form className="row" style={{ marginTop: 12 }} onSubmit={add}>
+          <input className="input grow" style={{ margin: 0 }} placeholder="Tambah item, pisahkan dengan koma" value={item} onChange={e => setItem(e.target.value)} />
+          <button className="btn primary">Tambah item</button>
+        </form>
+      </div>
+    </>
+  );
+}
+
 export default function ClientTargets({ ctx, sub }) {
   const [adding, setAdding] = useState(false);
   const [bank, setBank] = useState(false);
@@ -147,11 +190,18 @@ export default function ClientTargets({ ctx, sub }) {
   const [q, setQ] = useState("");
   const { error: beginError, act: beginAct } = useAction();
   const begin = t => beginAct(async () => { await run(supabase.from("targets").update(statusPatch(t.status, "in_acquisition", todayStr())).eq("id", t.id)); await ctx.reload(); });
+  const beginAll = list => beginAct(async () => { for (const t of list) await run(supabase.from("targets").update(statusPatch(t.status, "in_acquisition", todayStr())).eq("id", t.id)); await ctx.reload(); });
   const target = sub && ctx.targets.find(t => t.id === sub);
-  if (target) return <TargetDetail key={target.id} target={target} ctx={ctx} />;
+  if (target) return target.kind === "group" ? <GroupDetail key={target.id} group={target} ctx={ctx} /> : <TargetDetail key={target.id} target={target} ctx={ctx} />;
   const cur = Object.fromEntries(ctx.curricula.map(c => [c.id, c]));
-  const rows = ctx.targets.filter(t => (filter === "all" || t.status === filter) && t.title.toLowerCase().includes(q.toLowerCase()))
-    .sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || a.title.localeCompare(b.title));
+  const real = ctx.targets.filter(isItem);                       // a group is only a container
+  const text = q.toLowerCase();
+  const match = t => (filter === "all" || t.status === filter) && t.title.toLowerCase().includes(text);
+  const kids = g => real.filter(t => t.group_id === g.id);
+  const byStatus = (a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || a.title.localeCompare(b.title);
+  const rows = ctx.targets.filter(t => !t.group_id && (t.kind === "group"
+    ? kids(t).some(match) || (filter === "all" && t.title.toLowerCase().includes(text))
+    : match(t))).sort(byStatus);
   const groups = [];
   rows.forEach(t => {
     const name = cur[t.curriculum_id]?.name || "Tanpa curriculum";
@@ -170,13 +220,28 @@ export default function ClientTargets({ ctx, sub }) {
         <button className="btn primary" onClick={() => setAdding(true)}>Tambah target</button>
       </div>
       <div className="chips">
-        <button className={"chip" + (filter === "all" ? " on" : "")} onClick={() => setFilter("all")}>Semua ({ctx.targets.length})</button>
-        {STATUS_ORDER.map(k => { const n = ctx.targets.filter(t => t.status === k).length; return n ? <button key={k} className={"chip" + (filter === k ? " on" : "")} onClick={() => setFilter(k)}>{STATUSES[k].label} ({n})</button> : null; })}
+        <button className={"chip" + (filter === "all" ? " on" : "")} onClick={() => setFilter("all")}>Semua ({real.length})</button>
+        {STATUS_ORDER.map(k => { const n = real.filter(t => t.status === k).length; return n ? <button key={k} className={"chip" + (filter === k ? " on" : "")} onClick={() => setFilter(k)}>{STATUSES[k].label} ({n})</button> : null; })}
       </div>
       {groups.length ? groups.map(g => (
         <div key={g.name}>
           <div className="group-h"><span className="cdot" style={{ background: g.color }} />{g.name}</div>
-          <div className="list">{g.items.map(t => (
+          <div className="list">{g.items.map(t => t.kind === "group" ? (() => {
+            const all = kids(t), shown = all.filter(k => match(k) || t.title.toLowerCase().includes(text)).sort(byStatus), waiting = all.filter(k => k.status === "pending");
+            return (
+              <div key={t.id} className="tgroup">
+                <div className="item click" onClick={() => go(`/clients/${ctx.client.id}/program/${t.id}`)}>
+                  <div className="grow"><b>{t.title}</b><div className="small muted">Grup, {all.length} item, {all.filter(k => k.status === "mastered").length} mastered. {METHODS[t.method]}. {goalText(t)}</div></div>
+                  {waiting.length > 0 && <button className="btn sm" onClick={e => { e.stopPropagation(); beginAll(waiting); }}>Mulai ajarkan semua</button>}
+                </div>
+                {shown.map(k => (
+                  <div key={k.id} className="item click sub" onClick={() => go(`/clients/${ctx.client.id}/program/${k.id}`)}>
+                    <div className="grow"><b>{k.title}</b></div>
+                    {k.status === "pending" && <button className="btn sm" onClick={e => { e.stopPropagation(); begin(k); }}>Mulai ajarkan</button>}
+                    <StatusPill status={k.status} />
+                  </div>))}
+              </div>);
+          })() : (
             <div key={t.id} className="item click" onClick={() => go(`/clients/${ctx.client.id}/program/${t.id}`)}>
               <div className="grow"><b>{t.title}</b><div className="small muted">{METHODS[t.method]}. {goalText(t)}</div></div>
               {t.status === "pending" && <button className="btn sm" onClick={e => { e.stopPropagation(); begin(t); }}>Mulai ajarkan</button>}

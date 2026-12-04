@@ -137,6 +137,8 @@ create table public.targets (
   rec_count              int not null default 2,
   maintenance            jsonb not null default '{"enabled":false,"every":7,"unit":"day"}'::jsonb,
   next_target_id         uuid references public.targets (id) on delete set null,  -- progression chain
+  kind                   text not null default 'target' check (kind in ('target','group')),  -- a group holds items, no data
+  group_id               uuid references public.targets (id) on delete cascade,              -- item of a grouped target
   introduced_at          date,
   paused_at              date,
   reintroduced_at        date,
@@ -147,6 +149,7 @@ create table public.targets (
 create index on public.targets (client_id, status);
 create index on public.targets (curriculum_id);
 create index on public.targets (next_target_id);
+create index on public.targets (group_id);
 
 create table public.phase_lines (
   id         uuid primary key default gen_random_uuid(),
@@ -254,6 +257,26 @@ begin
     execute format(
       'create policy active_staff_all on public.%I for all to authenticated
          using ((select private.is_staff())) with check ((select private.is_staff()))', t);
+  end loop;
+end $$;
+
+-- The clinical library (curricula, prompts, behavior codes, databank) is read by all
+-- active staff but changed only by supervisors and admins.
+create function private.is_spv() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.staff where id = (select auth.uid()) and active and role in ('supervisor','admin'));
+$$;
+grant execute on function private.is_spv() to authenticated;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['curricula','prompts','behavior_codes','databank_targets'] loop
+    execute format('drop policy if exists active_staff_all on public.%I', t);
+    execute format('create policy staff_read on public.%I for select to authenticated using ((select private.is_staff()))', t);
+    execute format('create policy spv_insert on public.%I for insert to authenticated with check ((select private.is_spv()))', t);
+    execute format('create policy spv_update on public.%I for update to authenticated using ((select private.is_spv())) with check ((select private.is_spv()))', t);
+    execute format('create policy spv_delete on public.%I for delete to authenticated using ((select private.is_spv()))', t);
   end loop;
 end $$;
 

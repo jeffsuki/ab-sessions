@@ -24,9 +24,9 @@ export async function startSession(client, targets, me) {
   const open = await run(supabase.from("sessions").select("id").eq("client_id", client.id).eq("status", "in_progress").limit(1));
   if (open.length) return open[0].id;
   const today = todayStr();
-  const maint = targets.filter(t => t.status === "mastered" && t.maintenance?.enabled);
+  const maint = targets.filter(t => t.kind !== "group" && t.status === "mastered" && t.maintenance?.enabled);
   const hist = await loadHistory(maint.map(t => t.id));
-  const picked = targets.filter(t => t.status === "in_acquisition")
+  const picked = targets.filter(t => t.kind !== "group" && t.status === "in_acquisition")
     .concat(maint.filter(t => maintenanceDue(t, hist[t.id]?.at(-1)?.date, today)));
   if (!picked.length) throw new Error("Belum ada program yang sedang diajarkan. Buka tab Program dan pilih Mulai ajarkan pada target yang ingin dimasukkan ke sesi.");
   const session = await run(supabase.from("sessions").insert({ client_id: client.id, staff_id: me.id, session_date: today }).select().single());

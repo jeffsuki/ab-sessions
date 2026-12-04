@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { supabase, run } from "../supabase.js";
 import { useLoad, Loader, Modal, Field, go, useAction } from "../lib/ui.jsx";
-import { METHODS } from "../lib/logic.js";
+import { METHODS, isSpv } from "../lib/logic.js";
 import TargetEditor from "./TargetEditor.jsx";
 
 // Small generic editor for simple lookup tables.
-function Lookup({ table, title, intro, fields, order }) {
+function Lookup({ table, title, intro, fields, order, can }) {
   const state = useLoad(() => run(supabase.from(table).select("*").order(order)), [table]);
   const [edit, setEdit] = useState(null);
   const { busy, error, act } = useAction();
@@ -21,7 +21,7 @@ function Lookup({ table, title, intro, fields, order }) {
   const remove = row => { if (window.confirm(`Hapus "${row[fields[0].key]}"?`)) act(async () => { await run(supabase.from(table).delete().eq("id", row.id)); await state.reload(); }); };
   return (
     <div className="card">
-      <div className="row spread"><h2>{title}</h2><button className="btn primary sm" onClick={() => setEdit(blank)}>+ Tambah</button></div>
+      <div className="row spread"><h2>{title}</h2>{can && <button className="btn primary sm" onClick={() => setEdit(blank)}>Tambah</button>}</div>
       <p className="small muted">{intro}</p>
       {error && !edit && <div className="err">{error}</div>}
       <Loader state={state}>{rows => (
@@ -30,7 +30,7 @@ function Lookup({ table, title, intro, fields, order }) {
           <tbody>{rows.map(r => (
             <tr key={r.id}>
               {fields.map(f => <td key={f.key}>{f.type === "color" ? <span className="pill" style={{ background: r[f.key], color: "#fff" }}>{r[f.key]}</span> : r[f.key]}</td>)}
-              <td style={{ textAlign: "right", whiteSpace: "nowrap" }}><button className="btn sm" onClick={() => setEdit(r)}>Ubah</button> <button className="btn sm danger" onClick={() => remove(r)}>Hapus</button></td>
+              <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>{can && <><button className="btn sm" onClick={() => setEdit(r)}>Ubah</button> <button className="btn sm danger" onClick={() => remove(r)}>Hapus</button></>}</td>
             </tr>
           ))}</tbody>
         </table>
@@ -55,7 +55,7 @@ function Lookup({ table, title, intro, fields, order }) {
 }
 
 // Databank: one tab per curriculum down the left, that curriculum's targets on the right.
-function Databank({ sub }) {
+function Databank({ sub, can }) {
   const state = useLoad(async () => {
     const [targets, curricula, prompts] = await Promise.all([
       run(supabase.from("databank_targets").select("*").order("title")),
@@ -93,7 +93,7 @@ function Databank({ sub }) {
             <div className="card lib-main">
               <div className="row spread" style={{ marginBottom: 6 }}>
                 <h2 style={{ margin: 0 }}>{text ? `Hasil pencarian (${rows.length})` : <><span className="cdot" style={{ background: active?.color, display: "inline-block", marginRight: 8 }} />{active?.name} ({rows.length})</>}</h2>
-                <button className="btn primary sm" onClick={() => setEdit({ curriculum_id: active && active.id !== "none" ? active.id : "" })}>Tambah target</button>
+                {can && <button className="btn primary sm" onClick={() => setEdit({ curriculum_id: active && active.id !== "none" ? active.id : "" })}>Tambah target</button>}
               </div>
               <p className="small muted" style={{ marginTop: 0 }}>Template yang bisa dipakai untuk klien mana pun. Menambahkannya ke klien membuat salinan, jadi mengubah template tidak mengubah target klien.</p>
               {Object.entries(groups).sort(([x], [y]) => x.localeCompare(y)).map(([k, items]) => (
@@ -104,8 +104,8 @@ function Databank({ sub }) {
                       <td><b>{t.title}</b><div className="small muted">{t.simplified_description || t.clinical_description}</div></td>
                       <td style={{ whiteSpace: "nowrap" }}>{METHODS[t.method]}</td>
                       <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                        <button className="btn sm" onClick={() => setEdit(t)}>Ubah</button>{" "}
-                        <button className="btn sm danger" onClick={() => { if (window.confirm(`Hapus "${t.title}"?`)) act(async () => { await run(supabase.from("databank_targets").delete().eq("id", t.id)); await state.reload(); }); }}>Hapus</button>
+                        {can && <><button className="btn sm" onClick={() => setEdit(t)}>Ubah</button>{" "}
+                        <button className="btn sm danger" onClick={() => { if (window.confirm(`Hapus "${t.title}"?`)) act(async () => { await run(supabase.from("databank_targets").delete().eq("id", t.id)); await state.reload(); }); }}>Hapus</button></>}
                       </td>
                     </tr>))}</tbody></table>
                 </div>))}
@@ -121,18 +121,20 @@ function Databank({ sub }) {
 
 const TABS = { curricula: "Curricula", databank: "Databank", prompts: "Prompting", behaviors: "Problem behaviors" };
 
-export default function Repository({ tab, sub }) {
+export default function Repository({ tab, sub, me }) {
+  const can = isSpv(me);
   return (
     <>
       <h1 style={{ marginBottom: 14 }}>Pustaka klinis</h1>
+      {!can && <div className="info">Pustaka dikelola oleh supervisor. Anda bisa melihat dan memakai isinya untuk klien.</div>}
       <div className="tabs">{Object.entries(TABS).map(([k, v]) => <a key={k} className={tab === k ? "on" : ""} onClick={() => go(`/repo/${k}`)}>{v}</a>)}</div>
-      {tab === "curricula" && <Lookup table="curricula" title="Curricula" order="name" intro="Kelompok untuk mengklasifikasi target."
+      {tab === "curricula" && <Lookup can={can} table="curricula" title="Curricula" order="name" intro="Kelompok untuk mengklasifikasi target."
         fields={[{ key: "name", label: "Nama", required: true }, { key: "color", label: "Warna", type: "color", default: "#1E75BC" }, { key: "description", label: "Deskripsi" }]} />}
-      {tab === "databank" && <Databank sub={sub} />}
-      {tab === "prompts" && <Lookup table="prompts" title="Prompting" order="sort_order" intro="Pilihan prompt bawaan saat membuat target Prompting. Target yang sudah ada menyimpan salinannya sendiri, jadi perubahan di sini hanya berlaku untuk target baru."
+      {tab === "databank" && <Databank sub={sub} can={can} />}
+      {tab === "prompts" && <Lookup can={can} table="prompts" title="Prompting" order="sort_order" intro="Pilihan prompt bawaan saat membuat target Prompting. Target yang sudah ada menyimpan salinannya sendiri, jadi perubahan di sini hanya berlaku untuk target baru."
         fields={[{ key: "code", label: "Kode", required: true }, { key: "name", label: "Nama", required: true }, { key: "color", label: "Warna", type: "color", default: "#718096" },
           { key: "kind", label: "Jenis", options: ["prompt", "incorrect", "independent"], default: "prompt" }, { key: "sort_order", label: "Urutan", type: "number", default: 0 }]} />}
-      {tab === "behaviors" && <Lookup table="behavior_codes" title="Problem behavior codes" order="code" intro="Kode perilaku yang bisa dihitung pada kartu target saat sesi."
+      {tab === "behaviors" && <Lookup can={can} table="behavior_codes" title="Problem behavior codes" order="code" intro="Kode perilaku yang bisa dihitung pada kartu target saat sesi."
         fields={[{ key: "code", label: "Kode", required: true }, { key: "name", label: "Nama", required: true }]} />}
     </>
   );

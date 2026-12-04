@@ -228,3 +228,8 @@ export function masteryProgress(target, history) {
   else for (let i = h.length - 1; i >= 0 && h[i].success; i--) done++;
   return { done: Math.min(done, need), need, recent: h.slice(-5).map(e => !!e.success) };
 }
+
+// Supervisors and admins manage the clinical library and priority programs.
+export const isSpv = me => !!me && (me.role === "supervisor" || me.role === "admin");
+// Targets that take data (a group row is only a container for its items).
+export const isItem = t => t.kind !== "group";
