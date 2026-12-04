@@ -425,3 +425,16 @@ table.t th, table.binder th { background:#E9F0F8; color:#3B5673; }
 .picked { display:flex; align-items:center; gap:10px; border:1px solid var(--line); border-radius:8px; padding:8px 10px; background:#fff; }
 
 .known summary { cursor:pointer; } .known { margin-bottom:14px; }
+
+/* ── program rows carry the binder columns ── */
+.subnav { margin-bottom:12px; }
+.list > .item.prow { flex-wrap:wrap; }
+.prow > .grow { min-width:220px; flex:1 1 260px; }
+.plan { display:flex; gap:6px; flex:2 1 420px; min-width:0; }
+.plan .cellin { background:#fff; border-color:var(--line); min-width:0; flex:1 1 130px; padding:6px 8px; font-size:13px; }
+.plan .cellin.note { flex:2 1 160px; }
+.cellin.mark { width:auto; min-width:128px; font-weight:600; font-size:12px; border-color:var(--line); background:#fff; padding:6px 8px; }
+.cellin.mark.in_acquisition { background:#E3EEF9; border-color:#A9C8E8; color:#123F66; }
+@media (max-width:700px) { .plan { flex-wrap:wrap; flex-basis:100%; } }
+.tgroup > .item.prow { display:flex; align-items:center; gap:12px; padding:12px 14px; background:#fff; border:1px solid var(--line); border-radius:8px; cursor:pointer; }
+.list .item.sub { display:flex; align-items:center; gap:12px; border-radius:8px; margin-bottom:4px; cursor:pointer; }

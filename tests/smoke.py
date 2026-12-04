@@ -33,7 +33,7 @@ try:
             page.get_by_role("button", name="Tambah target").click()
             page.get_by_label("Judul").fill(title)
             page.get_by_label("Data collection method").select_option(method)
-            page.get_by_label("Status").select_option("in_acquisition")
+            page.locator(".modal").get_by_label("Status").select_option("in_acquisition")
             if extra: extra()
             page.get_by_role("button", name="Simpan").click()
             expect(page.locator(".item", has_text=title)).to_be_visible()
@@ -112,7 +112,8 @@ try:
 
         # program detail with chart + records
         page.locator(".tabs a", has_text="Program").click()
-        page.locator(".item", has_text="Manding verbal").click()
+        page.get_by_role("button", name="Semua, termasuk selesai").click()   # completed programs are hidden by default
+        page.locator(".item", has_text="Manding verbal").locator("b").first.click()
         expect(page.locator(".chart svg circle").first).to_be_visible()
         expect(page.get_by_role("heading", name="Session records (1)")).to_be_visible()
 
@@ -179,7 +180,7 @@ try:
         expect(page.locator(".item", has_text="Tact color: red")).to_be_visible()
         assert page.evaluate("window.__db.targets.filter(t => ['Mand for help','Mand for more','Tact color: red'].includes(t.title) && t.status === 'pending').length") == 3
         # a waiting target starts being taught with one tap
-        page.locator(".item", has_text="Tact color: red").get_by_role("button", name="Mulai ajarkan").click()
+        page.get_by_label("Status Tact color: red").select_option("in_acquisition")
         page.wait_for_function("window.__db.targets.find(t => t.title === 'Tact color: red').status === 'in_acquisition'")
         assert page.evaluate("!!window.__db.targets.find(t => t.title === 'Tact color: red').introduced_at")
 
@@ -255,7 +256,7 @@ try:
         page.get_by_role("button", name="Tambah target").click()
         page.get_by_label("Judul").fill("Identify action")
         page.get_by_label("Data collection method").select_option("trial")
-        page.get_by_label("Status").select_option("in_acquisition")
+        page.locator(".modal").get_by_label("Status").select_option("in_acquisition")
         page.get_by_text("Grup target: beberapa item").click()
         page.get_by_label("Item dalam grup, satu per baris").fill("tidur\nberdiri\nduduk")
         page.get_by_role("button", name="Simpan").click()
@@ -263,7 +264,7 @@ try:
         expect(page.locator(".tgroup .item.sub")).to_have_count(3)
         g = page.evaluate("window.__db.targets.find(t => t.title === 'Identify action')")
         assert g["kind"] == "group" and page.evaluate("window.__db.targets.filter(t => t.group_id === '%s' && t.status === 'in_acquisition').length" % g["id"]) == 3
-        page.locator(".tgroup .item", has_text="Identify action").first.click()
+        page.locator(".tgroup .item", has_text="Identify action").first.locator("b").first.click()
         page.get_by_placeholder("Tambah item, pisahkan dengan koma").fill("menangis, mandi")
         page.get_by_role("button", name="Tambah item").click()
         expect(page.locator(".list .item")).to_have_count(5)
@@ -335,22 +336,29 @@ try:
             page.locator(".pprog").get_by_role("button", name="Download Word").click()
         dl.value.save_as(f"{shots}/smoke_priority.docx")
         page.screenshot(path=f"{shots}/assessment.png", full_page=True)
-        page.locator(".pprog").get_by_role("button", name="Probe tujuan").click()
-        box = page.locator(".decide", has_text="Dari prioritas program")
-        expect(box).to_contain_text("Klien akan meminta tambah")
-        box.locator(".item", has_text="Klien akan meminta tambah").get_by_role("button", name="Tanpa probe").click()
-        expect(page.get_by_label("Judul")).to_have_value("Mand for more")
-        page.get_by_label("Prompt hierarchy").select_option("Most to least")
-        page.get_by_role("button", name="Simpan").click()
-        # probe each remaining goal: all correct closes it with no target and no maintenance
-        expect(box.locator(".item")).to_have_count(2)
-        box.locator(".item").nth(0).get_by_role("button", name="Probe", exact=True).click()
+        page.locator(".pprog").get_by_role("button", name="Buka program").click()
+        # the binder program is generated from the priority program: one Pending row per goal, nothing retyped
+        page.wait_for_function("window.__db.targets.filter(t => t.priority_item_id && t.status === 'pending').length === 3")
+        more = page.locator(".item.prow", has_text="Klien akan meminta tambah")
+        expect(more).to_contain_text("Mand for more")
+        expect(more.get_by_label("Notes Mand for more")).to_have_value("turunkan bila belum mampu")
+        # the therapist fills the binder columns on the row and marks it In acquisition
+        more.get_by_label("Prompt hierarchy Mand for more").select_option("Most to least")
+        more = page.locator(".item.prow", has_text="Klien akan meminta tambah")
+        more.get_by_label("Expected completion Mand for more").fill("2027-02")
+        page.wait_for_function("window.__db.targets.some(t => t.title === 'Mand for more' && t.priority_item_id && t.expected_month === '2027-02-01')")
+        page.locator(".item.prow", has_text="Klien akan meminta tambah").get_by_label("Status Mand for more").select_option("in_acquisition")
+        page.wait_for_function("window.__db.targets.filter(t => t.title === 'Mand for more' && t.priority_item_id && t.status === 'in_acquisition' && t.prompt_hierarchy === 'Most to least').length === 1")
+        own = lambda title: page.locator(".item.prow", has_text=title).filter(has_not_text="Di luar prioritas")
+        # probe: all correct completes the program, with no teaching and no maintenance, and it leaves the working list
+        own("Mand for help").get_by_role("button", name="Probe", exact=True).click()
         for k in (1, 2, 3): page.get_by_label(f"Mand for help, trial {k}: kosong").click()
         page.get_by_role("button", name="Selesai: sudah dikuasai").click()
-        expect(page.locator(".known")).to_contain_text("Sudah dikuasai saat probe (1)")
-        assert page.evaluate("window.__db.targets.filter(t => t.title === 'Mand for help' && t.priority_item_id).length") == 0
-        # a goal with several items: the ones the child cannot do become the target, already in acquisition
-        box.locator(".item").nth(0).get_by_role("button", name="Probe", exact=True).click()
+        expect(own("Mand for help")).to_have_count(0)
+        t = page.evaluate("window.__db.targets.find(t => t.title === 'Mand for help' && t.priority_item_id)")
+        assert t["status"] == "mastered" and t["maintenance"]["enabled"] is False, t
+        # several items: the ones the child cannot do go In acquisition
+        own("Tact color: red").get_by_role("button", name="Probe", exact=True).click()
         page.get_by_label("Tambah item, satu per baris").fill("Tact color: blue\nTact color: green")
         page.locator(".modal").get_by_role("button", name="Tambah", exact=True).click()
         for k in (1, 2, 3): page.get_by_label(f"Tact color: red, trial {k}: kosong").click()
@@ -358,26 +366,19 @@ try:
             page.get_by_label(f"Tact color: green, trial {k}: kosong").click(); page.get_by_label(f"Tact color: green, trial {k}: Ya").click()
         page.get_by_label("Tact color: blue, trial 1: kosong").click(); page.get_by_label("Tact color: blue, trial 2: kosong").click()
         page.get_by_role("button", name="Simpan, lanjutkan nanti").click()          # an unfinished probe can be resumed
-        box.locator(".item").nth(0).get_by_role("button", name="Lanjutkan probe").click()
+        own("Tact color: red").get_by_role("button", name="Lanjutkan probe").click()
         page.get_by_label("Tact color: blue, trial 3: kosong").click(); page.get_by_label("Tact color: blue, trial 3: Ya").click()
         page.screenshot(path=f"{shots}/probe-goal.png")
         page.get_by_role("button", name="Mulai ajarkan (2 item)").click()
-        expect(page.locator(".decide", has_text="Dari prioritas program")).to_have_count(0)
-        kids = page.evaluate("(() => { const g = window.__db.targets.find(t => t.kind === 'group' && t.title === 'Tact color: red' && t.priority_item_id); return window.__db.targets.filter(t => t.group_id === g.id).map(t => t.title + '|' + t.status + '|' + (t.maintenance && t.maintenance.enabled)).sort(); })()")
-        assert kids == ["Tact color: blue|in_acquisition|false", "Tact color: green|in_acquisition|false"], kids
-        page.screenshot(path=f"{shots}/program-after-probe.png", full_page=True)
-        made = page.evaluate("window.__db.targets.filter(t => t.title === 'Mand for more' && t.priority_item_id && t.status === 'in_acquisition' && t.prompt_hierarchy === 'Most to least').length")
-        assert made == 1, made
-        expect(page.locator(".item", has_text="Tantrum")).to_contain_text("Di luar prioritas")
-        # binder part 1: the quarter's program, with inline fields
-        page.goto(f"{base}/clients/{cid0}/binder")
-        row = page.locator("table.binder tr", has_text="Mand for more").last
-        expect(row).to_contain_text("Klien akan meminta tambah")
-        row.get_by_label("Expected completion Mand for more").fill("2027-02")
-        page.wait_for_function("window.__db.targets.some(t => t.title === 'Mand for more' && t.expected_month === '2027-02-01')")
-        page.screenshot(path=f"{shots}/binder-program.png", full_page=True)
-        # binder part 5: probe -> the items that failed become a grouped target
-        page.get_by_role("button", name="Probe", exact=True).click()
+        page.wait_for_function("window.__db.targets.some(t => t.kind === 'group' && t.title === 'Tact color: red' && t.priority_item_id)")
+        kids = page.evaluate("(() => { const g = window.__db.targets.find(t => t.kind === 'group' && t.title === 'Tact color: red' && t.priority_item_id); return window.__db.targets.filter(t => t.group_id === g.id).map(t => t.title + '|' + t.status).sort(); })()")
+        assert kids == ["Tact color: blue|in_acquisition", "Tact color: green|in_acquisition"], kids
+        expect(page.locator(".item", has_text="Tantrum").first).to_contain_text("Di luar prioritas")
+        page.screenshot(path=f"{shots}/program-binder.png", full_page=True)
+        page.get_by_role("button", name="Semua, termasuk selesai").click()
+        expect(own("Mand for help")).to_contain_text("PROBE-OUT")
+        page.get_by_role("button", name="Riwayat probe").click()
+        # ad-hoc probe: the items that failed become a grouped target
         page.get_by_role("button", name="Probe baru").click()
         page.get_by_label("Yang diprobe").fill("Tacting noun verb")
         page.get_by_label("Item, satu per baris (kosongkan untuk konsep tanpa item)").fill("makan nasi\npegang kepala")
@@ -435,7 +436,7 @@ try:
         expect(page.locator("table.t")).to_contain_text("VB-MAPP ke-1")              # history already shows the linked assessment
         page.get_by_role("button", name="Daftarkan anak").click()
         page.get_by_label("Nama lengkap").fill("Anak Intake")
-        expect(page.get_by_label("Status")).to_have_value("pending")
+        expect(page.locator(".modal").get_by_label("Status")).to_have_value("pending")
         page.get_by_role("button", name="Simpan").click()
         expect(page.get_by_text("Anak ini masih dalam proses asesmen")).to_be_visible()
         for kind, title in (("Formulir registrasi", "Unggah formulir registrasi"), ("Reinforcer survey", "Unggah reinforcer survey")):

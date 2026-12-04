@@ -163,7 +163,7 @@ function Priority({ ctx, assessments }) {
                 <div className="small muted">{mine.length} tujuan, {mine.filter(it => made.has(it.id)).length} sudah jadi target. {p.signer}</div></div>
               <div className="row">
                 <button className="btn sm" disabled={busy} onClick={() => download(p, mine)}>Download Word</button>
-                {p.status === "published" && <button className="btn sm" onClick={() => go(`/clients/${client.id}/program`)}>Probe tujuan</button>}
+                {p.status === "published" && <button className="btn sm" onClick={() => go(`/clients/${client.id}/program`)}>Buka program</button>}
                 {spv && <><button className="btn sm" onClick={() => setEdit(p)}>Ubah</button><button className="btn sm danger" onClick={() => remove(p)}>Hapus</button></>}
               </div>
             </div>

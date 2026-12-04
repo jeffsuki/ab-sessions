@@ -8,7 +8,7 @@ import { ClientForm } from "./Clients.jsx";
 import ClientTargets from "./ClientTargets.jsx";
 import ClientReports from "./ClientReports.jsx";
 import ClientAssessment from "./ClientAssessment.jsx";
-import ClientBinder from "./ClientBinder.jsx";
+import ClientBinder, { PARTS } from "./ClientBinder.jsx";
 
 const PROFILE_FIELDS = [["father", "Nama ayah"], ["mother", "Nama ibu"], ["guardian_phone", "No. HP orang tua"], ["school", "Sekolah"], ["siblings", "Saudara kandung"], ["background", "Riwayat & catatan asesmen"]];
 
@@ -192,9 +192,11 @@ function Overview({ ctx }) {
   );
 }
 
-const TABS = { overview: "Ringkasan", assessment: "Asesmen", program: "Program", binder: "Binder", sessions: "Sesi", reports: "Laporan", profile: "Profil" };
+const TABS = { overview: "Ringkasan", assessment: "Asesmen", program: "Program", sessions: "Sesi", reports: "Laporan", profile: "Profil" };
 
-export default function ClientDetail({ clientId, tab, sub, me }) {
+// The binder is part of Program now; old /binder links still land in the right place.
+export default function ClientDetail({ clientId, tab: rawTab, sub: rawSub, me }) {
+  const tab = rawTab === "binder" ? "program" : rawTab, sub = rawTab === "binder" && rawSub === "program" ? undefined : rawSub;
   const state = useLoad(async () => {
     const [client, targets, curricula, prompts, staff, links, open] = await Promise.all([
       run(supabase.from("clients").select("*").eq("id", clientId).single()),
@@ -228,14 +230,15 @@ export default function ClientDetail({ clientId, tab, sub, me }) {
           </div>
           {!d.openSession && !d.targets.some(t => t.kind !== "group" && t.status === "in_acquisition") && tab !== "program" && (
             <div className="info">{d.targets.length
-              ? <>Belum ada program yang sedang diajarkan. Buka <a onClick={() => go(`/clients/${clientId}/program`)}>Program</a> dan pilih Mulai ajarkan pada target yang ingin dimasukkan ke sesi.</>
+              ? <>Belum ada program yang sedang diajarkan. Buka <a onClick={() => go(`/clients/${clientId}/program`)}>Program</a> dan tandai In acquisition pada program yang ingin dimasukkan ke sesi.</>
               : <>Klien ini belum punya program. Buka <a onClick={() => go(`/clients/${clientId}/program`)}>Program</a>, lalu ambil target dari databank atau buat target baru. Setelah itu sesi bisa dimulai.</>}</div>)}
           {error && <div className="err">{error}</div>}
           <div className="tabs">{Object.entries(TABS).map(([k, v]) => <a key={k} className={tab === k ? "on" : ""} onClick={() => go(`/clients/${clientId}/${k}`)}>{v}</a>)}</div>
           {tab === "overview" && <Overview ctx={ctx} />}
           {tab === "assessment" && <ClientAssessment ctx={ctx} />}
-          {tab === "program" && <ClientTargets ctx={ctx} sub={sub} />}
-          {tab === "binder" && <ClientBinder ctx={ctx} sub={sub} />}
+          {tab === "program" && (!sub || PARTS[sub]) && <div className="chips subnav">{[["", "Program"], ...Object.entries(PARTS)].map(([k, v]) =>
+            <button key={k} className={"chip" + ((sub || "") === k ? " on" : "")} onClick={() => go(`/clients/${clientId}/program${k ? `/${k}` : ""}`)}>{v}</button>)}</div>}
+          {tab === "program" && (PARTS[sub] ? <ClientBinder ctx={ctx} sub={sub} /> : <ClientTargets ctx={ctx} sub={sub} />)}
           {tab === "sessions" && <Sessions ctx={ctx} />}
           {tab === "reports" && <ClientReports ctx={ctx} />}
           {tab === "profile" && <Profile ctx={ctx} />}

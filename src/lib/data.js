@@ -1,6 +1,6 @@
 // Data operations shared by several pages.
 import { supabase, run } from "../supabase.js";
-import { emptyData, maintenanceDue, metric, recommendationFor, statusPatch, todayStr, REC_KINDS, advanceMaintenance } from "./logic.js";
+import { defaultConfig, emptyData, maintenanceDue, metric, recommendationFor, statusPatch, todayStr, REC_KINDS, advanceMaintenance } from "./logic.js";
 
 // Recorded entries of completed sessions for the given targets, oldest first:
 // { [targetId]: [{ id, date, value, success, data, comment, staff_id, session_id }] }
@@ -85,6 +85,30 @@ export async function decideRecommendation(rec, accept, targetsById, me) {
     }
   }
   await run(supabase.from("recommendations").update({ status: accept ? "accepted" : "ignored", decided_by: me.id, decided_at: new Date().toISOString() }).eq("id", rec.id));
+}
+
+// The binder program is generated from the priority program: each published goal gets one target,
+// waiting as Pending until the therapist probes it or marks it In acquisition.
+const syncing = {};
+export function syncPriorityTargets(clientId) {
+  return (syncing[clientId] ||= doSync(clientId).finally(() => { delete syncing[clientId]; }));
+}
+async function doSync(clientId) {
+  const programs = await run(supabase.from("priority_programs").select("id").eq("client_id", clientId).eq("status", "published"));
+  if (!programs.length) return 0;
+  const items = await run(supabase.from("priority_items").select("*").in("program_id", programs.map(p => p.id)).order("sort"));
+  const have = new Set((await run(supabase.from("targets").select("priority_item_id").eq("client_id", clientId))).map(t => t.priority_item_id).filter(Boolean));
+  const missing = items.filter(it => !have.has(it.id));
+  if (!missing.length) return 0;
+  const ids = [...new Set(missing.map(it => it.databank_target_id).filter(Boolean))];
+  const bank = Object.fromEntries((ids.length ? await run(supabase.from("databank_targets").select("*").in("id", ids)) : []).map(b => [b.id, b]));
+  await run(supabase.from("targets").insert(missing.map(it => {
+    const b = bank[it.databank_target_id], method = b?.method || "trial";
+    return { client_id: clientId, title: b?.title || it.title, curriculum_id: it.curriculum_id || b?.curriculum_id || null, method,
+      config: b?.config || defaultConfig(method), prompt_codes: b?.prompt_codes || [], clinical_description: b?.clinical_description || null,
+      simplified_description: it.goal, binder_note: it.note || null, priority_item_id: it.id, status: "pending" };
+  })));
+  return missing.length;
 }
 
 export function downloadBlob(blob, name) {

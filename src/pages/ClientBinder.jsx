@@ -6,58 +6,7 @@ import { fmtDate, todayStr, quarterOf, quarterRange, inQuarter, monthName, PROMP
 import { loadHistory } from "../lib/data.js";
 import TargetEditor from "./TargetEditor.jsx";
 
-const PARTS = { program: "Program", schedule: "Jadwal", maintenance: "Maintenance", caregiver: "Caregiver training", probe: "Probe" };
-
-// Part 1. The quarter's program is a view of the client's targets, so nothing is typed twice.
-function Program({ ctx }) {
-  const { client, targets, curricula } = ctx;
-  const now = quarterOf(todayStr());
-  const [yq, setYq] = useState(now);
-  const { error, act } = useAction();
-  const range = quarterRange(yq.year, yq.q);
-  const cur = Object.fromEntries(curricula.map(c => [c.id, c]));
-  const step = by => setYq(({ year, q }) => { const n = year * 4 + (q - 1) + by; return { year: Math.floor(n / 4), q: (n % 4) + 1 }; });
-  // A grouped target is one binder row; its dates come from its items.
-  const rows = targets.filter(t => !t.group_id).map(t => {
-    if (t.kind !== "group") return t;
-    const kids = targets.filter(k => k.group_id === t.id), started = kids.map(k => k.introduced_at).filter(Boolean).sort();
-    const done = kids.length > 0 && kids.every(k => k.status === "mastered");
-    return { ...t, introduced_at: started[0] || null, mastered_at: done ? kids.map(k => k.mastered_at).sort().at(-1) : null, discontinued_at: null, items: kids.length, mastered: kids.filter(k => k.status === "mastered").length };
-  }).filter(t => t.status !== "discontinued" && inQuarter(t, range))
-    .sort((a, b) => (cur[a.curriculum_id]?.name || "~").localeCompare(cur[b.curriculum_id]?.name || "~") || a.title.localeCompare(b.title));
-  const save = (t, patch) => act(async () => { await run(supabase.from("targets").update(patch).eq("id", t.id)); await ctx.reload(); });
-  let lastCat = null;
-  return (
-    <div className="card">
-      <div className="row spread">
-        <h2 style={{ margin: 0 }}>Program kuartal {yq.q}, {yq.year}</h2>
-        <div className="row"><button className="btn sm" onClick={() => step(-1)}>Kuartal sebelumnya</button><button className="btn sm" disabled={yq.year === now.year && yq.q === now.q} onClick={() => setYq(now)}>Kuartal ini</button><button className="btn sm" onClick={() => step(1)}>Kuartal berikutnya</button></div>
-      </div>
-      <p className="small muted">Diambil dari tab Program. Month dan Mastery date terisi sendiri dari tanggal target mulai diajarkan dan mastered; isi Prompt hierarchy, Expected completion dan Notes di sini.</p>
-      {error && <div className="err">{error}</div>}
-      {rows.length ? <table className="t binder">
-        <thead><tr><th>No</th><th>Category</th><th>Target</th><th>Target explanation</th><th>Month</th><th>Prompt hierarchy</th><th>Expected completion</th><th>Mastery date</th><th>Notes</th></tr></thead>
-        <tbody>{rows.map((t, i) => {
-          const cat = cur[t.curriculum_id]?.name || "Tanpa curriculum", showCat = cat !== lastCat; lastCat = cat;
-          const late = t.expected_month && !t.mastered_at && t.expected_month.slice(0, 7) < todayStr().slice(0, 7);
-          return (
-            <tr key={t.id}>
-              <td>{i + 1}</td><td>{showCat && <b>{cat}</b>}</td>
-              <td><a onClick={() => go(`/clients/${client.id}/program/${t.id}`)}><b>{t.title}</b></a>{t.kind === "group" && <div className="small muted">Grup, {t.mastered} dari {t.items} item mastered</div>}</td>
-              <td className="muted">{t.simplified_description || t.clinical_description || "-"}</td>
-              <td>{t.introduced_at ? monthName(t.introduced_at) : <span className="muted">Belum mulai</span>}</td>
-              <td><select className="cellin" aria-label={`Prompt hierarchy ${t.title}`} value={t.prompt_hierarchy || ""} onChange={e => save(t, { prompt_hierarchy: e.target.value || null })}>
-                <option value="">—</option>{PROMPT_HIERARCHIES.map(h => <option key={h}>{h}</option>)}</select></td>
-              <td><input className="cellin" type="month" aria-label={`Expected completion ${t.title}`} value={(t.expected_month || "").slice(0, 7)} style={late ? { color: "#C96A0B", fontWeight: 600 } : null}
-                onChange={e => save(t, { expected_month: e.target.value ? `${e.target.value}-01` : null })} /></td>
-              <td>{t.mastered_at ? fmtDate(t.mastered_at) : "-"}</td>
-              <td><input className="cellin" aria-label={`Notes ${t.title}`} defaultValue={t.binder_note || ""} placeholder={late ? "Alasan melewati perkiraan" : ""} onBlur={e => { const v = e.target.value.trim() || null; if (v !== (t.binder_note || null)) save(t, { binder_note: v }); }} /></td>
-            </tr>);
-        })}</tbody>
-      </table> : <div className="muted">Tidak ada program pada kuartal ini.</div>}
-    </div>
-  );
-}
+export const PARTS = { schedule: "Jadwal sesi", maintenance: "Maintenance", caregiver: "Caregiver training", probe: "Riwayat probe" };
 
 // Part 2. A typical session's activities.
 function Schedule({ ctx }) {
@@ -191,7 +140,7 @@ function Probes({ ctx }) {
             <div className="row spread">
               <div><div className="row small muted" style={{ gap: 6 }}><span className="cdot" style={{ background: cur[p.curriculum_id]?.color || "#C3CCD8" }} />{cur[p.curriculum_id]?.name || "Tanpa curriculum"}, {fmtDate(p.probe_date)}</div><b style={{ fontSize: 16 }}>{p.title}</b></div>
               <div className="row"><Pill color={PROBE_STATUS[st].color} bg={PROBE_STATUS[st].bg}>{PROBE_STATUS[st].label}</Pill>
-                {failing.length > 0 && <button className="btn sm primary" onClick={() => setMake({ probe: p, failing })}>Jadikan target ({failing.length})</button>}
+                {failing.length > 0 && !p.target_id && <button className="btn sm primary" onClick={() => setMake({ probe: p, failing })}>Jadikan target ({failing.length})</button>}
                 <button className="btn sm danger" onClick={() => { if (window.confirm(`Hapus probe "${p.title}"?`)) act(async () => { await run(supabase.from("probes").delete().eq("id", p.id)); await state.reload(); }); }}>Hapus</button></div>
             </div>
             <table className="t binder" style={{ marginTop: 10 }}>
@@ -225,11 +174,9 @@ function Probes({ ctx }) {
 }
 
 export default function ClientBinder({ ctx, sub }) {
-  const part = PARTS[sub] ? sub : "program";
+  const part = sub;
   return (
     <>
-      <div className="chips">{Object.entries(PARTS).map(([k, v]) => <button key={k} className={"chip" + (part === k ? " on" : "")} onClick={() => go(`/clients/${ctx.client.id}/binder/${k}`)}>{v}</button>)}</div>
-      {part === "program" && <Program ctx={ctx} />}
       {part === "schedule" && <Schedule key={ctx.client.id} ctx={ctx} />}
       {part === "maintenance" && <Maintenance ctx={ctx} />}
       {part === "caregiver" && <Caregiver ctx={ctx} />}
