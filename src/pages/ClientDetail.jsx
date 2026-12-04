@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { supabase, run } from "../supabase.js";
 import { useLoad, Loader, Modal, Field, StatusPill, Pill, Avatar, Dots, go, useAction } from "../lib/ui.jsx";
-import { CLIENT_STATUSES, REC_KINDS, METHODS, ageText, fmtDate, goalText, cumulativeMastered, metric, masteryProgress, maintenanceDue, todayStr } from "../lib/logic.js";
+import { clientStatusLabel, REC_KINDS, METHODS, ageText, fmtDate, goalText, cumulativeMastered, metric, masteryProgress, maintenanceDue, todayStr } from "../lib/logic.js";
 import { startSession, decideRecommendation, downloadBlob, loadHistory } from "../lib/data.js";
 import { chartSvg } from "../lib/chart.js";
 import { ClientForm } from "./Clients.jsx";
@@ -31,7 +31,7 @@ function Profile({ ctx }) {
         <div className="row spread"><h2>Data dasar</h2><button className="btn sm" onClick={() => setEdit(true)}>Ubah</button></div>
         <div className="grid3">
           {[["Nama lengkap", client.full_name], ["Panggilan", client.nickname], ["Tanggal lahir", client.date_of_birth && `${fmtDate(client.date_of_birth)} (${ageText(client.date_of_birth)})`],
-            ["Jenis kelamin", client.gender], ["Status", CLIENT_STATUSES[client.status]], ["Tanggal masuk", client.date_admitted && fmtDate(client.date_admitted)],
+            ["Jenis kelamin", client.gender], ["Status", clientStatusLabel(client.status)], ["Tanggal masuk", client.date_admitted && fmtDate(client.date_admitted)],
             ["Tanggal selesai", client.date_discharged && fmtDate(client.date_discharged)], ["No. klien", client.client_no], ["Airtable ID", client.airtable_client_id]].map(([k, v]) => (
             <div key={k}><div className="small muted">{k}</div>{v || "-"}</div>))}
         </div>
@@ -220,7 +220,7 @@ export default function ClientDetail({ clientId, tab, sub, me }) {
             <Avatar name={c.nickname || c.full_name} large />
             <div className="grow">
               <h1>{c.full_name}</h1>
-              <div className="small muted">{[c.date_of_birth && ageText(c.date_of_birth), CLIENT_STATUSES[c.status], team.length ? `Terapis: ${team.join(", ")}` : "Belum ada terapis ditugaskan"].filter(Boolean).join(", ")}</div>
+              <div className="small muted">{[c.date_of_birth && ageText(c.date_of_birth), clientStatusLabel(c.status), team.length ? `Terapis: ${team.join(", ")}` : "Belum ada terapis ditugaskan"].filter(Boolean).join(", ")}</div>
             </div>
             {d.openSession || d.targets.some(t => t.kind !== "group" && (t.status === "in_acquisition" || (t.status === "mastered" && t.maintenance?.enabled)))
               ? <button className="btn gold lg" disabled={busy} onClick={() => act(async () => go(`/session/${await startSession(c, d.targets, me)}`))}>{d.openSession ? "Lanjutkan sesi" : "Mulai sesi"}</button>

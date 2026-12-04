@@ -413,3 +413,13 @@ table.t th, table.binder th { background:#E9F0F8; color:#3B5673; }
 .step::before { content:"○ "; }
 .step.ok { background:#EDF7DF; border-color:#B9DB8C; color:#3F7613; } .step.ok::before { content:"✓ "; }
 .list > .item.intake { background:#fff; border:1px solid var(--line); align-items:flex-start; }
+
+/* ── client list (Blüm-style filters) and name picker ── */
+.seg { display:inline-flex; background:#DDE5EE; border-radius:8px; padding:3px; }
+.seg button { border:none; background:none; font:inherit; font-size:12px; font-weight:600; color:var(--muted); padding:5px 16px; border-radius:6px; cursor:pointer; }
+.seg button.on { background:#fff; color:var(--ink); }
+.ttag { background:#EDF7DF; color:#3F7613; border-radius:5px; padding:2px 8px; font-weight:600; font-size:11px; }
+.picker-list { border:1px solid var(--line); border-radius:8px; margin-top:6px; max-height:260px; overflow-y:auto; background:#fff; }
+.picker-list button { display:flex; flex-direction:column; gap:1px; width:100%; text-align:left; border:none; border-bottom:1px solid var(--line); background:none; font:inherit; padding:9px 12px; cursor:pointer; }
+.picker-list button:last-child { border-bottom:none; } .picker-list button:hover, .picker-list button:focus { background:var(--sky); outline:none; }
+.picked { display:flex; align-items:center; gap:10px; border:1px solid var(--line); border-radius:8px; padding:8px 10px; background:#fff; }

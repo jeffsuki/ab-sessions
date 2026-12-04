@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { supabase, run } from "../supabase.js";
-import { useLoad, Loader, Modal, Field, Avatar, go, useAction } from "../lib/ui.jsx";
-import { CLIENT_STATUSES, ageText, todayStr } from "../lib/logic.js";
+import { useLoad, Loader, Modal, Field, Avatar, go, useAction, Pill } from "../lib/ui.jsx";
+import { CLIENT_STATUSES, CLIENT_STATUS_COLORS, clientStatusLabel, ageText, fmtDate, todayStr } from "../lib/logic.js";
 
 export function ClientForm({ initial, onSaved, onClose, intake }) {
   const [f, setF] = useState(initial || { full_name: "", nickname: "", date_of_birth: "", gender: "", status: "active", date_admitted: todayStr(), client_no: "", airtable_client_id: "", note: "" });
@@ -27,7 +27,7 @@ export function ClientForm({ initial, onSaved, onClose, intake }) {
           <Field label="Nama panggilan"><input value={f.nickname || ""} onChange={set("nickname")} /></Field>
           <Field label="Tanggal lahir"><input type="date" value={f.date_of_birth || ""} onChange={set("date_of_birth")} /></Field>
           <Field label="Jenis kelamin"><select value={f.gender || ""} onChange={set("gender")}><option value="">Pilih…</option><option>Laki-laki</option><option>Perempuan</option></select></Field>
-          <Field label="Status"><select value={f.status} onChange={set("status")}>{Object.entries(CLIENT_STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+          <Field label="Status"><select value={f.status} onChange={set("status")}>{Object.entries(CLIENT_STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}{!CLIENT_STATUSES[f.status] && <option value={f.status}>{clientStatusLabel(f.status)}</option>}</select></Field>
           <Field label="Tanggal masuk"><input type="date" value={f.date_admitted || ""} onChange={set("date_admitted")} /></Field>
           <Field label="Tanggal selesai"><input type="date" value={f.date_discharged || ""} onChange={set("date_discharged")} /></Field>
           <Field label="No. klien"><input value={f.client_no || ""} onChange={set("client_no")} /></Field>
@@ -40,49 +40,100 @@ export function ClientForm({ initial, onSaved, onClose, intake }) {
   );
 }
 
+export const StatusTag = ({ status }) => { const [c, bg] = CLIENT_STATUS_COLORS[status] || CLIENT_STATUS_COLORS.pending; return <Pill color={c} bg={bg}>{clientStatusLabel(status)}</Pill>; };
+
+// Type a name to find a child. Used wherever a child has to be chosen from the whole list.
+export function ClientPicker({ clients, value, onChange, placeholder = "Ketik nama anak" }) {
+  const [q, setQ] = useState("");
+  const chosen = clients.find(c => c.id === value);
+  if (chosen) return (
+    <div className="picked"><Avatar name={chosen.nickname || chosen.full_name} /><div className="grow"><b>{chosen.full_name}</b><div className="small muted">{[chosen.nickname, chosen.date_of_birth && ageText(chosen.date_of_birth), clientStatusLabel(chosen.status)].filter(Boolean).join(", ")}</div></div>
+      <button type="button" className="btn sm" onClick={() => { onChange(""); setQ(""); }}>Ganti</button></div>);
+  const hits = clients.filter(c => `${c.full_name} ${c.nickname || ""} ${c.client_no || ""}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 8);
+  return (
+    <div className="picker">
+      <input className="input" style={{ margin: 0 }} autoFocus placeholder={placeholder} aria-label="Cari anak" value={q} onChange={e => setQ(e.target.value)} />
+      <div className="picker-list">{hits.length ? hits.map(c => (
+        <button type="button" key={c.id} onClick={() => onChange(c.id)}><b>{c.full_name}</b><span className="small muted">{[c.nickname, c.date_of_birth && ageText(c.date_of_birth), clientStatusLabel(c.status)].filter(Boolean).join(", ")}</span></button>))
+        : <div className="small muted" style={{ padding: 10 }}>Tidak ada nama yang cocok.</div>}</div>
+    </div>);
+}
+
+const SORTS = { recent: "Terbaru dibuat", name: "Nama A-Z", youngest: "Usia termuda" };
+const pref = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
+
 export default function Clients() {
   const state = useLoad(async () => {
-    const [clients, targets, recs] = await Promise.all([
+    const [clients, targets, recs, links, staff] = await Promise.all([
       run(supabase.from("clients").select("*").order("full_name")),
       run(supabase.from("targets").select("client_id,status").eq("status", "in_acquisition")),
       run(supabase.from("recommendations").select("client_id,status").eq("status", "new")),
+      run(supabase.from("client_staff").select("client_id,staff_id")),
+      run(supabase.from("staff").select("id,full_name").order("full_name")),
     ]);
     const count = rows => rows.reduce((m, r) => ({ ...m, [r.client_id]: (m[r.client_id] || 0) + 1 }), {});
-    return { clients, active: count(targets), waiting: count(recs) };
+    return { clients, active: count(targets), waiting: count(recs), links, staff };
   }, []);
   const [q, setQ] = useState("");
-  const [status, setStatus] = useState("open");
+  const [status, setStatus] = useState([]);          // empty = every status, as in Blüm
+  const [therapist, setTherapist] = useState("");
+  const [sort, setSort] = useState("recent");
+  const [view, setViewRaw] = useState(() => pref("ab:clients-view", "card"));
+  const setView = v => { setViewRaw(v); try { localStorage.setItem("ab:clients-view", v); } catch { /* private mode */ } };
   const [adding, setAdding] = useState(false);
-  const filters = [["open", "Sedang ditangani"], ["discharged", "Selesai"], ["all", "Semua"]];
+  const toggle = k => setStatus(status.includes(k) ? status.filter(x => x !== k) : [...status, k]);
+  const open = c => go(`/clients/${c.id}/overview`);
   return (
     <>
       <div className="row spread" style={{ marginBottom: 16 }}>
-        <h1>Klien</h1>
+        <div className="row"><h1 style={{ margin: 0 }}>Klien</h1>
+          <div className="seg">{[["card", "Card"], ["table", "Table"]].map(([k, v]) => <button key={k} className={view === k ? "on" : ""} onClick={() => setView(k)}>{v}</button>)}</div></div>
         <button className="btn primary" onClick={() => setAdding(true)}>Tambah klien</button>
       </div>
-      <div className="row" style={{ marginBottom: 16 }}>
-        <input className="input grow" style={{ margin: 0, maxWidth: 340 }} placeholder="Cari nama atau panggilan" value={q} onChange={e => setQ(e.target.value)} />
-        <div className="chips">{filters.map(([k, v]) => <button key={k} className={"chip" + (status === k ? " on" : "")} onClick={() => setStatus(k)}>{v}</button>)}</div>
-      </div>
-      <Loader state={state}>{({ clients, active, waiting }) => {
+      <Loader state={state}>{({ clients, active, waiting, links, staff }) => {
+        const names = Object.fromEntries(staff.map(s => [s.id, s.full_name]));
+        const team = id => links.filter(l => l.client_id === id).map(l => names[l.staff_id]).filter(Boolean);
         const rows = clients.filter(c =>
-          (status === "all" || (status === "open" ? c.status !== "discharged" : c.status === status)) &&
-          `${c.full_name} ${c.nickname || ""}`.toLowerCase().includes(q.toLowerCase()));
-        return rows.length ? (
-          <div className="people">{rows.map(c => (
-            <div key={c.id} className="person" role="link" tabIndex={0} onClick={() => go(`/clients/${c.id}/overview`)} onKeyDown={e => { if (e.key === "Enter") go(`/clients/${c.id}/overview`); }}>
+          (!status.length || status.includes(c.status)) &&
+          (!therapist || links.some(l => l.client_id === c.id && l.staff_id === therapist)) &&
+          `${c.full_name} ${c.nickname || ""}`.toLowerCase().includes(q.toLowerCase()))
+          .sort((a, b) => sort === "name" ? a.full_name.localeCompare(b.full_name) : sort === "youngest" ? (b.date_of_birth || "").localeCompare(a.date_of_birth || "") : (b.created_at || "").localeCompare(a.created_at || ""));
+        return (<>
+          <div className="row" style={{ marginBottom: 10 }}>
+            <input className="input grow" style={{ margin: 0, maxWidth: 320 }} placeholder="Cari nama atau panggilan" value={q} onChange={e => setQ(e.target.value)} />
+            <select className="input" style={{ margin: 0, width: "auto" }} aria-label="Terapis" value={therapist} onChange={e => setTherapist(e.target.value)}>
+              <option value="">Semua terapis</option>{staff.map(s => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select>
+            <select className="input" style={{ margin: 0, width: "auto" }} aria-label="Urutkan" value={sort} onChange={e => setSort(e.target.value)}>
+              {Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          </div>
+          <div className="row" style={{ marginBottom: 14 }}>
+            <div className="chips">{Object.entries(CLIENT_STATUSES).map(([k, v]) => <button key={k} className={"chip" + (status.includes(k) ? " on" : "")} onClick={() => toggle(k)}>{v} ({clients.filter(c => c.status === k).length})</button>)}
+              {status.length > 0 && <button className="chip" onClick={() => setStatus([])}>Hapus filter</button>}</div>
+            <span className="small muted">Menampilkan {rows.length} klien</span>
+          </div>
+          {!rows.length ? <div className="card muted">{clients.length ? "Tidak ada klien yang cocok dengan pencarian ini." : "Belum ada klien. Tambahkan klien pertama untuk mulai mencatat sesi."}</div>
+          : view === "table" ? <div className="card" style={{ overflowX: "auto" }}><table className="t">
+              <thead><tr><th>Nama</th><th>Panggilan</th><th>Status</th><th>Usia</th><th>Tanggal lahir</th><th>Jenis kelamin</th><th>Terapis</th></tr></thead>
+              <tbody>{rows.map(c => (
+                <tr key={c.id} style={{ cursor: "pointer" }} onClick={() => open(c)}><td><b>{c.full_name}</b></td><td>{c.nickname || "-"}</td><td><StatusTag status={c.status} /></td>
+                  <td>{c.date_of_birth ? ageText(c.date_of_birth) : "-"}</td><td>{c.date_of_birth ? fmtDate(c.date_of_birth) : "-"}</td><td>{c.gender || "-"}</td><td className="muted">{team(c.id).join(", ") || "-"}</td></tr>))}</tbody>
+            </table></div>
+          : <div className="people">{rows.map(c => (
+            <div key={c.id} className="person" role="link" tabIndex={0} onClick={() => open(c)} onKeyDown={e => { if (e.key === "Enter") open(c); }}>
               <Avatar name={c.nickname || c.full_name} />
               <div className="grow">
                 <b>{c.full_name}</b>
-                <div className="small muted">{c.date_of_birth ? ageText(c.date_of_birth) : "Tanggal lahir belum diisi"}{c.status !== "active" && `, ${CLIENT_STATUSES[c.status].toLowerCase()}`}</div>
+                <div className="small muted">{[c.nickname, c.date_of_birth ? ageText(c.date_of_birth) : "Tanggal lahir belum diisi"].filter(Boolean).join(", ")}</div>
                 <div className="row small" style={{ marginTop: 6, gap: 6 }}>
-                  <span className="muted">{active[c.id] || 0} program berjalan</span>
+                  <StatusTag status={c.status} />
+                  {c.status !== "pending" && <span className="muted">{active[c.id] || 0} program berjalan</span>}
                   {waiting[c.id] > 0 && <span className="pill flag">{waiting[c.id]} perlu keputusan</span>}
                 </div>
+                {team(c.id).length > 0 && <div className="row small" style={{ marginTop: 6, gap: 4 }}>{team(c.id).map(n => <span key={n} className="ttag">{n}</span>)}</div>}
               </div>
             </div>
-          ))}</div>
-        ) : <div className="card muted">{clients.length ? "Tidak ada klien yang cocok dengan pencarian ini." : "Belum ada klien. Tambahkan klien pertama untuk mulai mencatat sesi."}</div>;
+          ))}</div>}
+        </>);
       }}</Loader>
       {adding && <ClientForm onClose={() => setAdding(false)} onSaved={c => go(`/clients/${c.id}/program`)} />}
     </>

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { supabase, run } from "../supabase.js";
 import { useLoad, Loader, Modal, Field, Pill, Avatar, go, useAction } from "../lib/ui.jsx";
 import { ageText, fmtDate, todayStr } from "../lib/logic.js";
-import { ClientForm } from "./Clients.jsx";
+import { ClientForm, ClientPicker } from "./Clients.jsx";
 
 // Intake follows the centre's flow: enquiry in the CRM, registration form and reinforcer survey
 // (filled in Fillout, uploaded here), assessments if needed, then therapy.
@@ -107,7 +107,7 @@ export default function Intake() {
           ...docs.map(d => ({ key: `d${d.id}`, date: d.doc_date, client_id: d.client_id, who: name[d.client_id] || "-", what: d.title, detail: d.file_name || "", d })),
         ].filter(h => `${h.who} ${h.what}`.toLowerCase().includes(q.toLowerCase())).sort((x, y) => (x.date < y.date ? 1 : -1));
         return (<>
-          <h2 style={{ marginTop: 18 }}>Dalam proses asesmen ({waiting.length})</h2>
+          <h2 style={{ marginTop: 18 }}>Pending, dalam proses asesmen ({waiting.length})</h2>
           {waiting.length ? <div className="list">{waiting.map(c => {
             const n = assessments.filter(a => a.client_id === c.id).length, pub = programs.some(p => p.client_id === c.id && p.status === "published");
             const steps = [["Registrasi", has(c, "registration")], ["Reinforcer survey", has(c, "reinforcer")], [n ? `${n} asesmen` : "Asesmen", n > 0], ["Prioritas program", pub]];
@@ -137,18 +137,16 @@ export default function Intake() {
           </table> : <div className="muted">Belum ada asesmen atau formulir.</div>}</div>
           {make && <Modal title="Buat asesmen" onClose={() => setMake(null)}>
             <form onSubmit={e => { e.preventDefault(); go(`/assess/${make.type}/${make.client_id}`); }}>
-              <Field label="Anak"><select required value={make.client_id} onChange={e => setMake({ ...make, client_id: e.target.value })}>
-                <option value="">Pilih</option>{clients.filter(c => c.status !== "discharged").map(c => <option key={c.id} value={c.id}>{c.full_name}{c.status === "pending" ? " (asesmen)" : ""}</option>)}</select></Field>
+              <Field label="Anak"><ClientPicker clients={clients} value={make.client_id} onChange={id => setMake({ ...make, client_id: id })} /></Field>
               <Field label="Jenis asesmen"><select value={make.type} onChange={e => setMake({ ...make, type: e.target.value })}>
                 {Object.entries(BT_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}<option disabled>M-CHAT (menyusul)</option></select></Field>
               <p className="small muted">Anak belum terdaftar? Tutup jendela ini lalu pilih Daftarkan anak.</p>
-              <button className="btn primary">Mulai</button>
+              <button className="btn primary" disabled={!make.client_id}>Mulai</button>
             </form></Modal>}
           {link && <Modal title={`Tautkan ${BT_TYPES[link.a.type]} ${link.a.client_name || ""}`} onClose={() => setLink(null)}>
             <form onSubmit={e => { e.preventDefault(); act(async () => { await run(supabase.from("assessments").update({ client_id: link.client_id }).eq("id", link.a.id)); setLink(null); await state.reload(); }); }}>
-              <Field label="Anak"><select required value={link.client_id} onChange={e => setLink({ ...link, client_id: e.target.value })}>
-                <option value="">Pilih</option>{clients.filter(c => c.status !== "discharged").map(c => <option key={c.id} value={c.id}>{c.full_name}</option>)}</select></Field>
-              <button className="btn primary">Tautkan</button>
+              <Field label="Anak"><ClientPicker clients={clients} value={link.client_id} onChange={id => setLink({ ...link, client_id: id })} /></Field>
+              <button className="btn primary" disabled={!link.client_id}>Tautkan</button>
             </form></Modal>}
         </>);
       }}</Loader>

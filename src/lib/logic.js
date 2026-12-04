@@ -22,7 +22,11 @@ export const STATUSES = {
 };
 export const STATUS_ORDER = ["in_acquisition", "pending", "paused", "mastered", "discontinued"];
 
-export const CLIENT_STATUSES = { pending: "Asesmen", active: "Aktif", on_hold: "Ditunda", discharged: "Selesai" };
+// Same four statuses as Blüm. on_hold is kept only so older records still show a label.
+export const CLIENT_STATUSES = { active: "Active", pending: "Pending", at_risk: "At risk of discharge", discharged: "Discharged" };
+export const CLIENT_STATUS_LEGACY = { on_hold: "Ditunda" };
+export const clientStatusLabel = s => CLIENT_STATUSES[s] || CLIENT_STATUS_LEGACY[s] || s;
+export const CLIENT_STATUS_COLORS = { active: ["#3F7613", "#EDF7DF"], pending: ["#4A5A6E", "#E9EEF4"], at_risk: ["#B4530A", "#FDEBD8"], discharged: ["#B4234B", "#FCE4EC"], on_hold: ["#4A5A6E", "#E9EEF4"] };
 
 export function defaultConfig(method) {
   switch (method) {

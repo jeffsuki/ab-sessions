@@ -102,7 +102,7 @@ create table public.clients (
   nickname           text,
   date_of_birth      date,
   gender             text,
-  status             text not null default 'active' check (status in ('pending','active','on_hold','discharged')),
+  status             text not null default 'active' check (status in ('pending','active','at_risk','on_hold','discharged')),
   date_admitted      date,
   date_discharged    date,
   note               text,
