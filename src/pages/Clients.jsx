@@ -59,6 +59,7 @@ export function ClientPicker({ clients, value, onChange, placeholder = "Ketik na
     </div>);
 }
 
+const dmy = d => d.slice(0, 10).split("-").reverse().join("/");     // 19/07/2024, as on the Blüm cards
 const SORTS = { recent: "Terbaru dibuat", name: "Nama A-Z", youngest: "Usia termuda" };
 const pref = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
 
@@ -119,20 +120,21 @@ export default function Clients() {
               <thead><tr><th>Nama</th><th>Panggilan</th><th>Status</th><th>Usia</th><th>Tanggal lahir</th><th>Jenis kelamin</th><th>Terapis</th></tr></thead>
               <tbody>{rows.map(c => (
                 <tr key={c.id} style={{ cursor: "pointer" }} onClick={() => open(c)}><td><b>{c.full_name}</b></td><td>{c.nickname || "-"}</td><td><StatusTag status={c.status} /></td>
-                  <td>{c.date_of_birth ? ageText(c.date_of_birth) : "-"}</td><td>{c.date_of_birth ? fmtDate(c.date_of_birth) : "-"}</td><td>{c.gender || "-"}</td><td className="muted">{team(c.id).join(", ") || "-"}</td></tr>))}</tbody>
+                  <td>{c.date_of_birth ? ageText(c.date_of_birth) : "-"}</td><td>{c.date_of_birth ? dmy(c.date_of_birth) : "-"}</td><td>{c.gender || "-"}</td><td className="muted">{team(c.id).join(", ") || "-"}</td></tr>))}</tbody>
             </table></div>
           : <div className="people">{rows.map(c => (
             <div key={c.id} className="person" role="link" tabIndex={0} onClick={() => open(c)} onKeyDown={e => { if (e.key === "Enter") open(c); }}>
               <Avatar name={c.nickname || c.full_name} />
               <div className="grow">
                 <b>{c.full_name}</b>
-                <div className="small muted">{[c.nickname, c.date_of_birth ? ageText(c.date_of_birth) : "Tanggal lahir belum diisi"].filter(Boolean).join(", ")}</div>
+                {c.nickname && <div className="small muted">{c.nickname}</div>}
+                <div className="small muted">{c.date_of_birth ? `${dmy(c.date_of_birth)} - ${ageText(c.date_of_birth)}` : "Tanggal lahir belum diisi"}</div>
                 <div className="row small" style={{ marginTop: 6, gap: 6 }}>
                   <StatusTag status={c.status} />
-                  {c.status !== "pending" && <span className="muted">{active[c.id] || 0} program berjalan</span>}
+                  {c.status !== "pending" && c.status !== "assessment_only" && <span className="muted">{active[c.id] || 0} program berjalan</span>}
                   {waiting[c.id] > 0 && <span className="pill flag">{waiting[c.id]} perlu keputusan</span>}
                 </div>
-                {team(c.id).length > 0 && <div className="row small" style={{ marginTop: 6, gap: 4 }}>{team(c.id).map(n => <span key={n} className="ttag">{n}</span>)}</div>}
+                <div className="row small ther" style={{ marginTop: 8, gap: 4 }}>{team(c.id).length ? team(c.id).map(n => <span key={n} className="ttag">{n}</span>) : <span className="muted">Belum ada terapis</span>}</div>
               </div>
             </div>
           ))}</div>}

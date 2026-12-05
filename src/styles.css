@@ -441,3 +441,5 @@ table.t th, table.binder th { background:#E9F0F8; color:#3B5673; }
 
 /* ── full-width layout: content uses the whole screen ── */
 .topbar-in, .page { max-width:none; }
+
+.person .ther { border-top:1px solid var(--line); padding-top:8px; }
