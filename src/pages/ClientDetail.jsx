@@ -10,7 +10,7 @@ import ClientReports from "./ClientReports.jsx";
 import ClientAssessment from "./ClientAssessment.jsx";
 import ClientBinder, { PARTS } from "./ClientBinder.jsx";
 
-const PROFILE_FIELDS = [["father", "Nama ayah"], ["mother", "Nama ibu"], ["guardian_phone", "No. HP orang tua"], ["school", "Sekolah"], ["siblings", "Saudara kandung"], ["background", "Riwayat & catatan asesmen"]];
+const PROFILE_FIELDS = [["father", "Father's name"], ["mother", "Mother's name"], ["guardian_phone", "Parent's phone"], ["school", "School"], ["siblings", "Siblings"], ["background", "History & assessment notes"]];
 
 function Profile({ ctx }) {
   const { client, staff, assigned } = ctx;
@@ -28,44 +28,44 @@ function Profile({ ctx }) {
     <>
       {error && <div className="err">{error}</div>}
       <div className="card">
-        <div className="row spread"><h2>Data dasar</h2><button className="btn sm" onClick={() => setEdit(true)}>Ubah</button></div>
+        <div className="row spread"><h2>Basic details</h2><button className="btn sm" onClick={() => setEdit(true)}>Edit</button></div>
         <div className="grid3">
-          {[["Nama lengkap", client.full_name], ["Panggilan", client.nickname], ["Tanggal lahir", client.date_of_birth && `${fmtDate(client.date_of_birth)} (${ageText(client.date_of_birth)})`],
-            ["Jenis kelamin", client.gender], ["Status", clientStatusLabel(client.status)], ["Tanggal masuk", client.date_admitted && fmtDate(client.date_admitted)],
-            ["Tanggal selesai", client.date_discharged && fmtDate(client.date_discharged)], ["No. klien", client.client_no], ["Airtable ID", client.airtable_client_id]].map(([k, v]) => (
+          {[["Full name", client.full_name], ["Nickname", client.nickname], ["Date of birth", client.date_of_birth && `${fmtDate(client.date_of_birth)} (${ageText(client.date_of_birth)})`],
+            ["Gender", client.gender], ["Status", clientStatusLabel(client.status)], ["Date admitted", client.date_admitted && fmtDate(client.date_admitted)],
+            ["End date", client.date_discharged && fmtDate(client.date_discharged)], ["Client no.", client.client_no], ["Airtable ID", client.airtable_client_id]].map(([k, v]) => (
             <div key={k}><div className="small muted">{k}</div>{v || "-"}</div>))}
         </div>
         {client.note && <p className="muted">{client.note}</p>}
       </div>
       <div className="card">
-        <div className="row spread"><h2>Keluarga &amp; latar belakang</h2><button className="btn sm" onClick={() => setProfile({ ...p })}>Ubah</button></div>
+        <div className="row spread"><h2>Family &amp; background</h2><button className="btn sm" onClick={() => setProfile({ ...p })}>Edit</button></div>
         <div className="grid2">{PROFILE_FIELDS.map(([k, label]) => <div key={k}><div className="small muted">{label}</div><span style={{ whiteSpace: "pre-wrap" }}>{p[k] || "-"}</span></div>)}</div>
       </div>
       <div className="card">
-        <h2>Terapis yang ditugaskan</h2>
+        <h2>Assigned therapists</h2>
         <div className="row">{staff.filter(s => s.active).map(s => (
           <label key={s.id} className="switch"><input type="checkbox" disabled={busy} checked={assigned.includes(s.id)} onChange={() => toggleStaff(s)} />{s.full_name}</label>))}</div>
       </div>
       <div className="card">
-        <div className="row spread"><h2>ABC data</h2><button className="btn sm" onClick={() => setAbc({ antecedent: "", behavior: "", consequence: "", reason: "" })}>+ Tambah</button></div>
+        <div className="row spread"><h2>ABC data</h2><button className="btn sm" onClick={() => setAbc({ antecedent: "", behavior: "", consequence: "", reason: "" })}>+ Add</button></div>
         <Loader state={abcState}>{rows => rows.length ? (
-          <table className="t"><thead><tr><th>Waktu</th><th>Antecedent</th><th>Behavior</th><th>Consequence</th><th>Fungsi</th></tr></thead>
-            <tbody>{rows.map(r => <tr key={r.id}><td>{fmtDate(r.occurred_at)}{r.session_id && <div className="small muted">saat sesi</div>}</td><td>{r.antecedent}</td><td>{r.behavior}</td><td>{r.consequence || "-"}</td><td>{r.reason || "-"}</td></tr>)}</tbody></table>
-        ) : <div className="muted">Belum ada catatan ABC.</div>}</Loader>
+          <table className="t"><thead><tr><th>Time</th><th>Antecedent</th><th>Behavior</th><th>Consequence</th><th>Function</th></tr></thead>
+            <tbody>{rows.map(r => <tr key={r.id}><td>{fmtDate(r.occurred_at)}{r.session_id && <div className="small muted">during session</div>}</td><td>{r.antecedent}</td><td>{r.behavior}</td><td>{r.consequence || "-"}</td><td>{r.reason || "-"}</td></tr>)}</tbody></table>
+        ) : <div className="muted">No ABC records yet.</div>}</Loader>
       </div>
       {edit && <ClientForm initial={client} onClose={() => setEdit(false)} onSaved={() => { setEdit(false); ctx.reload(); }} />}
-      {profile && <Modal title="Keluarga & latar belakang" onClose={() => setProfile(null)}>
+      {profile && <Modal title="Family & background" onClose={() => setProfile(null)}>
         <form onSubmit={e => { e.preventDefault(); act(async () => { await run(supabase.from("clients").update({ profile }).eq("id", client.id)); setProfile(null); await ctx.reload(); }); }}>
           {PROFILE_FIELDS.map(([k, label]) => <Field key={k} label={label}>{k === "background" ? <textarea value={profile[k] || ""} onChange={e => setProfile({ ...profile, [k]: e.target.value })} /> : <input value={profile[k] || ""} onChange={e => setProfile({ ...profile, [k]: e.target.value })} />}</Field>)}
-          <button className="btn primary" disabled={busy}>Simpan</button>
+          <button className="btn primary" disabled={busy}>Save</button>
         </form></Modal>}
-      {abc && <Modal title="Catat ABC data" onClose={() => setAbc(null)}>
+      {abc && <Modal title="Record ABC data" onClose={() => setAbc(null)}>
         <form onSubmit={e => { e.preventDefault(); act(async () => { await run(supabase.from("abc_records").insert({ ...abc, client_id: client.id, staff_id: ctx.me.id })); setAbc(null); await abcState.reload(); }); }}>
           <Field label="Antecedent"><textarea required value={abc.antecedent} onChange={e => setAbc({ ...abc, antecedent: e.target.value })} /></Field>
           <Field label="Behavior"><textarea required value={abc.behavior} onChange={e => setAbc({ ...abc, behavior: e.target.value })} /></Field>
           <Field label="Consequence"><textarea value={abc.consequence} onChange={e => setAbc({ ...abc, consequence: e.target.value })} /></Field>
-          <Field label="Kemungkinan fungsi perilaku"><input value={abc.reason} onChange={e => setAbc({ ...abc, reason: e.target.value })} /></Field>
-          <button className="btn primary" disabled={busy}>Simpan</button>
+          <Field label="Possible function of the behavior"><input value={abc.reason} onChange={e => setAbc({ ...abc, reason: e.target.value })} /></Field>
+          <button className="btn primary" disabled={busy}>Save</button>
         </form></Modal>}
     </>
   );
@@ -76,16 +76,16 @@ function Sessions({ ctx }) {
   const state = useLoad(() => run(supabase.from("sessions").select("*").eq("client_id", client.id).order("started_at", { ascending: false })), [client.id]);
   const { busy, error, act } = useAction();
   const staff = Object.fromEntries(ctx.staff.map(s => [s.id, s.full_name]));
-  const duration = s => { if (!s.ended_at) return "-"; const m = Math.round((new Date(s.ended_at) - new Date(s.started_at)) / 60000); return m >= 60 ? `${Math.floor(m / 60)} j ${m % 60} mnt` : `${m} mnt`; };
-  const remove = s => { if (window.confirm(`Hapus sesi ${fmtDate(s.session_date)} beserta seluruh datanya? Tindakan ini tidak bisa dibatalkan.`)) act(async () => { await run(supabase.from("sessions").delete().eq("id", s.id)); await state.reload(); }); };
+  const duration = s => { if (!s.ended_at) return "-"; const m = Math.round((new Date(s.ended_at) - new Date(s.started_at)) / 60000); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
+  const remove = s => { if (window.confirm(`Delete the session of ${fmtDate(s.session_date)} with all its data? This cannot be undone.`)) act(async () => { await run(supabase.from("sessions").delete().eq("id", s.id)); await state.reload(); }); };
   const exportCsv = () => act(async () => {
     const rows = await run(supabase.from("session_entries").select("value,success,data,comment,target_id,sessions!inner(session_date,status,staff_id)").eq("recorded", true).eq("sessions.client_id", client.id).eq("sessions.status", "completed"));
     const byId = Object.fromEntries(targets.map(t => [t.id, t]));
     const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const lines = [["Tanggal", "Target", "Method", "Hasil", "Nilai", "Goal tercapai", "Dicatat oleh", "Komentar"].join(",")];
+    const lines = [["Date", "Target", "Method", "Result", "Value", "Goal met", "Recorded by", "Comments"].join(",")];
     rows.sort((a, b) => (a.sessions.session_date < b.sessions.session_date ? -1 : 1)).forEach(r => {
       const t = byId[r.target_id]; if (!t) return;
-      lines.push([r.sessions.session_date, t.title, METHODS[t.method], metric(t, r.data).display, r.value, r.success ? "ya" : "tidak", staff[r.sessions.staff_id], r.comment].map(q).join(","));
+      lines.push([r.sessions.session_date, t.title, METHODS[t.method], metric(t, r.data).display, r.value, r.success ? "yes" : "no", staff[r.sessions.staff_id], r.comment].map(q).join(","));
     });
     downloadBlob(new Blob(["﻿" + lines.join("\n")], { type: "text/csv;charset=utf-8" }), `Sesi_${client.full_name.replace(/\s+/g, "_")}.csv`);
   });
@@ -93,20 +93,20 @@ function Sessions({ ctx }) {
     <>
       {error && <div className="err">{error}</div>}
       <div className="row spread" style={{ marginBottom: 12 }}>
-        <span className="small muted">Sesi baru memuat semua program In acquisition, ditambah program Mastered yang jadwal maintenance-nya sudah tiba.</span>
-        <button className="btn" disabled={busy} onClick={exportCsv}>Unduh data sesi (CSV)</button>
+        <span className="small muted">A new session loads every In acquisition program, plus Mastered programs whose maintenance check is due.</span>
+        <button className="btn" disabled={busy} onClick={exportCsv}>Download session data (CSV)</button>
       </div>
       <Loader state={state}>{rows => rows.length ? (
         <div className="card"><table className="t">
-          <thead><tr><th>Tanggal</th><th>Status</th><th>Durasi</th><th>Terapis</th><th>Catatan</th><th /></tr></thead>
+          <thead><tr><th>Date</th><th>Status</th><th>Duration</th><th>Therapist</th><th>Notes</th><th /></tr></thead>
           <tbody>{rows.map(s => (
             <tr key={s.id}><td>{fmtDate(s.session_date)}</td>
-              <td>{s.status === "completed" ? <Pill color="#3F7613" bg="#EDF7DF">Selesai</Pill> : <Pill color="#1B5E97" bg="#E6F1FA">Berlangsung</Pill>}</td>
+              <td>{s.status === "completed" ? <Pill color="#3F7613" bg="#EDF7DF">Done</Pill> : <Pill color="#1B5E97" bg="#E6F1FA">In progress</Pill>}</td>
               <td>{duration(s)}</td><td>{staff[s.staff_id] || "-"}</td><td className="muted">{s.note || "-"}</td>
-              <td style={{ textAlign: "right", whiteSpace: "nowrap" }}><button className="btn sm" onClick={() => go(`/session/${s.id}`)}>{s.status === "completed" ? "Lihat" : "Lanjutkan"}</button>{" "}
-                {ctx.me.role !== "therapist" && <button className="btn sm danger" onClick={() => remove(s)}>Hapus</button>}</td></tr>))}</tbody>
+              <td style={{ textAlign: "right", whiteSpace: "nowrap" }}><button className="btn sm" onClick={() => go(`/session/${s.id}`)}>{s.status === "completed" ? "View" : "Continue"}</button>{" "}
+                {ctx.me.role !== "therapist" && <button className="btn sm danger" onClick={() => remove(s)}>Delete</button>}</td></tr>))}</tbody>
         </table></div>
-      ) : <div className="card muted">Belum ada sesi.</div>}</Loader>
+      ) : <div className="card muted">No sessions yet.</div>}</Loader>
     </>
   );
 }
@@ -140,51 +140,51 @@ function Overview({ ctx }) {
           {error && <div className="err">{error}</div>}
           {open.length > 0 && (
             <div className="decide">
-              <h2>Perlu keputusan ({open.length})</h2>
+              <h2>Needs a decision ({open.length})</h2>
               <div className="list">{open.map(r => {
                 const t = byId[r.target_id];
                 return (
                   <div key={r.id} className="item">
-                    <div className="grow"><b>{t ? t.title : "Program sudah dihapus"}</b><div className="small muted">{REC_KINDS[r.kind].label}{t && `. Kriteria: ${goalText(t)}`}</div></div>
+                    <div className="grow"><b>{t ? t.title : "Program was deleted"}</b><div className="small muted">{REC_KINDS[r.kind].label}{t && `. Criteria: ${goalText(t)}`}</div></div>
                     <StatusPill status={r.from_status} /><span aria-hidden="true">ke</span><StatusPill status={r.to_status} />
-                    <button className="btn sm" disabled={busy} onClick={() => decide(r, false)}>Abaikan</button>
-                    <button className="btn sm primary" disabled={busy} onClick={() => decide(r, true)}>Terima</button>
+                    <button className="btn sm" disabled={busy} onClick={() => decide(r, false)}>Dismiss</button>
+                    <button className="btn sm primary" disabled={busy} onClick={() => decide(r, true)}>Accept</button>
                   </div>);
               })}</div>
             </div>
           )}
           <div className="stats">
-            <div className="stat"><b>{running.length}</b>Program berjalan</div>
-            <div className="stat s-ok"><b>{mastered.length}</b>Sudah mastered</div>
-            <div className="stat s-wait"><b>{items.filter(t => t.status === "pending").length}</b>Menunggu giliran</div>
-            <div className="stat s-due"><b>{due.length}</b>Maintenance jatuh tempo</div>
+            <div className="stat"><b>{running.length}</b>Programs running</div>
+            <div className="stat s-ok"><b>{mastered.length}</b>Already mastered</div>
+            <div className="stat s-wait"><b>{items.filter(t => t.status === "pending").length}</b>Waiting</div>
+            <div className="stat s-due"><b>{due.length}</b>Maintenance due</div>
           </div>
           <div className="card">
-            <h2>Program berjalan</h2>
+            <h2>Programs running</h2>
             {running.length ? <div className="list" style={{ marginBottom: 0 }}>{running.map(t => {
               const p = masteryProgress(t, history[t.id] || []);
               return (
                 <div key={t.id} className="item click cbar" style={{ "--c": cur[t.curriculum_id]?.color || "#C3CCD8" }} onClick={() => go(`/clients/${client.id}/program/${t.id}`)}>
-                  <div className="grow"><b>{t.group_id ? `${groupName[t.group_id] || "Grup"}: ${t.title}` : t.title}</b><div className="small muted">{goalText(t)}</div></div>
+                  <div className="grow"><b>{t.group_id ? `${groupName[t.group_id] || "Group"}: ${t.title}` : t.title}</b><div className="small muted">{goalText(t)}</div></div>
                   <Dots recent={p.recent} />
-                  {t.rec_rule !== "off" && <span className="toward" title="Sesi yang sudah memenuhi kriteria menuju mastery">
+                  {t.rec_rule !== "off" && <span className="toward" title="Sessions that have met the criteria toward mastery">
                     {p.need <= 8 && <span className="steps" aria-hidden="true">{Array.from({ length: p.need }, (_, i) => <i key={i} className={i < p.done ? "y" : ""} />)}</span>}
-                    <span className="small muted">{p.done} dari {p.need} sesi</span></span>}
+                    <span className="small muted">{p.done} of {p.need} sessions</span></span>}
                 </div>);
-            })}</div> : <div className="muted">Belum ada program berjalan. Buka Program untuk menambah target atau mengaktifkan yang menunggu.</div>}
+            })}</div> : <div className="muted">No programs running. Open Program to add targets or activate pending ones.</div>}
           </div>
-          {due.length > 0 && <div className="card"><h2>Maintenance jatuh tempo</h2>
-            <div className="small muted" style={{ marginBottom: 8 }}>Program ini otomatis masuk ke sesi berikutnya.</div>
+          {due.length > 0 && <div className="card"><h2>Maintenance due</h2>
+            <div className="small muted" style={{ marginBottom: 8 }}>This program is included in the next session automatically.</div>
             {due.map(t => <div key={t.id}>{t.title}</div>)}</div>}
           <div className="card">
-            <h2>Target mastered dari waktu ke waktu</h2>
-            <div className="chart" dangerouslySetInnerHTML={{ __html: chartSvg({ series: [{ name: "Mastered", color: "#1E75BC", points: cumulativeMastered(items) }], yLabel: "Jumlah kumulatif" }) }} />
+            <h2>Targets mastered over time</h2>
+            <div className="chart" dangerouslySetInnerHTML={{ __html: chartSvg({ series: [{ name: "Mastered", color: "#1E75BC", points: cumulativeMastered(items) }], yLabel: "Cumulative count" }) }} />
           </div>
           {past.length > 0 && <div className="card">
-            <div className="row spread"><h2 style={{ margin: 0 }}>Riwayat keputusan ({past.length})</h2><button className="btn sm" onClick={() => setShowPast(!showPast)}>{showPast ? "Sembunyikan" : "Tampilkan"}</button></div>
+            <div className="row spread"><h2 style={{ margin: 0 }}>Decision history ({past.length})</h2><button className="btn sm" onClick={() => setShowPast(!showPast)}>{showPast ? "Hide" : "Show"}</button></div>
             {showPast && <table className="t" style={{ marginTop: 10 }}><tbody>{past.map(r => (
-              <tr key={r.id}><td>{fmtDate(r.created_at)}</td><td><b>{byId[r.target_id]?.title || "Program sudah dihapus"}</b><div className="small muted">{REC_KINDS[r.kind].label}</div></td>
-                <td>{r.status === "accepted" ? "Diterima" : "Diabaikan"} oleh {staff[r.decided_by] || "-"}</td></tr>))}</tbody></table>}
+              <tr key={r.id}><td>{fmtDate(r.created_at)}</td><td><b>{byId[r.target_id]?.title || "Program was deleted"}</b><div className="small muted">{REC_KINDS[r.kind].label}</div></td>
+                <td>{r.status === "accepted" ? "Accepted" : "Dismissed"} by {staff[r.decided_by] || "-"}</td></tr>))}</tbody></table>}
           </div>}
         </>
       );
@@ -192,7 +192,7 @@ function Overview({ ctx }) {
   );
 }
 
-const TABS = { overview: "Ringkasan", assessment: "Asesmen", program: "Program", sessions: "Sesi", reports: "Laporan", profile: "Profil" };
+const TABS = { overview: "Overview", assessment: "Assessment", program: "Program", sessions: "Sessions", reports: "Reports", profile: "Profile" };
 
 // The binder is part of Program now; old /binder links still land in the right place.
 export default function ClientDetail({ clientId, tab: rawTab, sub: rawSub, me }) {
@@ -217,21 +217,21 @@ export default function ClientDetail({ clientId, tab: rawTab, sub: rawSub, me })
       const team = d.staff.filter(s => d.assigned.includes(s.id)).map(s => s.full_name);
       return (
         <>
-          <a className="small" onClick={() => go("/clients")}>Kembali ke daftar klien</a>
+          <a className="small" onClick={() => go("/clients")}>Back to client list</a>
           <div className="row hero">
             <Avatar name={c.nickname || c.full_name} large />
             <div className="grow">
               <h1>{c.full_name}</h1>
-              <div className="small muted">{[c.date_of_birth && ageText(c.date_of_birth), clientStatusLabel(c.status), team.length ? `Terapis: ${team.join(", ")}` : "Belum ada terapis ditugaskan"].filter(Boolean).join(", ")}</div>
+              <div className="small muted">{[c.date_of_birth && ageText(c.date_of_birth), clientStatusLabel(c.status), team.length ? `Therapists: ${team.join(", ")}` : "No therapist assigned"].filter(Boolean).join(", ")}</div>
             </div>
             {d.openSession || d.targets.some(t => t.kind !== "group" && (t.status === "in_acquisition" || (t.status === "mastered" && t.maintenance?.enabled)))
-              ? <button className="btn gold lg" disabled={busy} onClick={() => act(async () => go(`/session/${await startSession(c, d.targets, me)}`))}>{d.openSession ? "Lanjutkan sesi" : "Mulai sesi"}</button>
-              : <button className="btn gold lg" onClick={() => go(`/clients/${clientId}/program`)}>Pilih program dulu</button>}
+              ? <button className="btn gold lg" disabled={busy} onClick={() => act(async () => go(`/session/${await startSession(c, d.targets, me)}`))}>{d.openSession ? "Continue session" : "Start session"}</button>
+              : <button className="btn gold lg" onClick={() => go(`/clients/${clientId}/program`)}>Choose programs first</button>}
           </div>
           {!d.openSession && !d.targets.some(t => t.kind !== "group" && t.status === "in_acquisition") && tab !== "program" && (
             <div className="info">{d.targets.length
-              ? <>Belum ada program yang sedang diajarkan. Buka <a onClick={() => go(`/clients/${clientId}/program`)}>Program</a> dan tandai In acquisition pada program yang ingin dimasukkan ke sesi.</>
-              : <>Klien ini belum punya program. Buka <a onClick={() => go(`/clients/${clientId}/program`)}>Program</a>, lalu ambil target dari databank atau buat target baru. Setelah itu sesi bisa dimulai.</>}</div>)}
+              ? <>No programs are being taught yet. Open <a onClick={() => go(`/clients/${clientId}/program`)}>Program</a> and mark In acquisition on the programs to include in the session.</>
+              : <>This client has no program yet. Open <a onClick={() => go(`/clients/${clientId}/program`)}>Program</a>, then take targets from the databank or create a new target. After that the session can start.</>}</div>)}
           {error && <div className="err">{error}</div>}
           <div className="tabs">{Object.entries(TABS).map(([k, v]) => <a key={k} className={tab === k ? "on" : ""} onClick={() => go(`/clients/${clientId}/${k}`)}>{v}</a>)}</div>
           {tab === "overview" && <Overview ctx={ctx} />}

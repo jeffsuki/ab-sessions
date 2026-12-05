@@ -28,7 +28,7 @@ export async function startSession(client, targets, me) {
   const hist = await loadHistory(maint.map(t => t.id));
   const picked = targets.filter(t => t.kind !== "group" && t.status === "in_acquisition")
     .concat(maint.filter(t => maintenanceDue(t, hist[t.id]?.at(-1)?.date, today)));
-  if (!picked.length) throw new Error("Belum ada program yang sedang diajarkan. Buka tab Program dan pilih Mulai ajarkan pada target yang ingin dimasukkan ke sesi.");
+  if (!picked.length) throw new Error("No programs are being taught yet. Open the Program tab and mark In acquisition on the targets to include in the session.");
   const session = await run(supabase.from("sessions").insert({ client_id: client.id, staff_id: me.id, session_date: today }).select().single());
   // Mastered targets come in as a maintenance check: three yes/no probes, whatever their method.
   await run(supabase.from("session_entries").insert(picked.map(t => ({ session_id: session.id, target_id: t.id,

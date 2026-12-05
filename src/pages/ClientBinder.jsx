@@ -6,7 +6,7 @@ import { fmtDate, todayStr, quarterOf, quarterRange, inQuarter, monthName, PROMP
 import { loadHistory } from "../lib/data.js";
 import TargetEditor from "./TargetEditor.jsx";
 
-export const PARTS = { schedule: "Jadwal sesi", maintenance: "Maintenance", caregiver: "Caregiver training", probe: "Riwayat probe" };
+export const PARTS = { schedule: "Session schedule", maintenance: "Maintenance", caregiver: "Caregiver training", probe: "Probe history" };
 
 // Part 2. A typical session's activities.
 function Schedule({ ctx }) {
@@ -19,19 +19,19 @@ function Schedule({ ctx }) {
   const save = () => act(async () => { await run(supabase.from("clients").update({ profile: { ...(client.profile || {}), schedule: rows.filter(r => (r.activity || "").trim()) } }).eq("id", client.id)); setDirty(false); await ctx.reload(); });
   return (
     <div className="card">
-      <h2>Jadwal satu sesi</h2>
-      <p className="small muted">Urutan kegiatan yang biasanya sama sepanjang minggu. Perbarui tiap bulan, cukup timpa yang lama.</p>
+      <h2>Schedule of one session</h2>
+      <p className="small muted">The order of activities, usually the same all week. Update it monthly by overwriting the old one.</p>
       {error && <div className="err">{error}</div>}
-      <table className="t binder"><thead><tr><th>Activities</th><th style={{ width: 120 }}>Duration (menit)</th><th>Notes</th><th /></tr></thead>
+      <table className="t binder"><thead><tr><th>Activities</th><th style={{ width: 120 }}>Duration (minutes)</th><th>Notes</th><th /></tr></thead>
         <tbody>{rows.map((r, i) => (
-          <tr key={i}><td><input className="cellin" aria-label={`Kegiatan ${i + 1}`} value={r.activity || ""} onChange={e => set(i, "activity", e.target.value)} /></td>
-            <td><input className="cellin" type="number" min="0" aria-label={`Durasi ${i + 1}`} value={r.minutes ?? ""} onChange={e => set(i, "minutes", e.target.value)} /></td>
-            <td><input className="cellin" aria-label={`Catatan ${i + 1}`} value={r.note || ""} onChange={e => set(i, "note", e.target.value)} /></td>
-            <td style={{ textAlign: "right" }}><button className="btn sm danger" onClick={() => { setRows(rs => rs.filter((_, j) => j !== i)); setDirty(true); }}>Hapus</button></td></tr>))}
-          <tr><td><b>Total duration</b></td><td><b>{total} menit</b></td><td /><td /></tr></tbody></table>
+          <tr key={i}><td><input className="cellin" aria-label={`Activity ${i + 1}`} value={r.activity || ""} onChange={e => set(i, "activity", e.target.value)} /></td>
+            <td><input className="cellin" type="number" min="0" aria-label={`Duration ${i + 1}`} value={r.minutes ?? ""} onChange={e => set(i, "minutes", e.target.value)} /></td>
+            <td><input className="cellin" aria-label={`Note ${i + 1}`} value={r.note || ""} onChange={e => set(i, "note", e.target.value)} /></td>
+            <td style={{ textAlign: "right" }}><button className="btn sm danger" onClick={() => { setRows(rs => rs.filter((_, j) => j !== i)); setDirty(true); }}>Delete</button></td></tr>))}
+          <tr><td><b>Total duration</b></td><td><b>{total} minutes</b></td><td /><td /></tr></tbody></table>
       <div className="row" style={{ marginTop: 12 }}>
-        <button className="btn" onClick={() => { setRows(rs => [...rs, { activity: "", minutes: "", note: "" }]); setDirty(true); }}>Tambah kegiatan</button>
-        <button className="btn primary" disabled={busy || !dirty} onClick={save}>Simpan jadwal</button>
+        <button className="btn" onClick={() => { setRows(rs => [...rs, { activity: "", minutes: "", note: "" }]); setDirty(true); }}>Add activity</button>
+        <button className="btn primary" disabled={busy || !dirty} onClick={save}>Save schedule</button>
       </div>
     </div>
   );
@@ -48,23 +48,23 @@ function Maintenance({ ctx }) {
   const group = Object.fromEntries(targets.filter(t => t.kind === "group").map(t => [t.id, t.title]));
   return (
     <div className="card">
-      <div className="row spread"><h2 style={{ margin: 0 }}>Maintenance, {monthName(from)}</h2><input className="input" style={{ margin: 0, width: "auto" }} type="month" aria-label="Bulan" value={month} onChange={e => e.target.value && setMonth(e.target.value)} /></div>
-      <p className="small muted">Tiap cek adalah 3 probe dan harus 100%. Lulus: pindah ke {MAINT_STEPS.map(s => s.label).join(", ")}, lalu maintained. Tidak lulus: target dibuka lagi dengan phase line RE-OPEN TARGET. Cek dicatat di sesi, jadi tabel ini terisi sendiri.</p>
-      <div className="row small" style={{ marginBottom: 10 }}><span className="mchip pass">Tepat 100%</span><span className="mchip fail">Kurang dari 100%</span></div>
+      <div className="row spread"><h2 style={{ margin: 0 }}>Maintenance, {monthName(from)}</h2><input className="input" style={{ margin: 0, width: "auto" }} type="month" aria-label="Month" value={month} onChange={e => e.target.value && setMonth(e.target.value)} /></div>
+      <p className="small muted">Each check is 3 probes and must be 100%. Pass: move to {MAINT_STEPS.map(s => s.label).join(", ")}, then maintained. Fail: the target is re-opened with the phase line RE-OPEN TARGET. Checks are recorded in the session, so this table fills itself in.</p>
+      <div className="row small" style={{ marginBottom: 10 }}><span className="mchip pass">Exactly 100%</span><span className="mchip fail">Below 100%</span></div>
       <Loader state={state}>{hist => tracked.length ? <table className="t binder">
-        <thead><tr><th>Maintained</th><th>No</th><th>Program</th><th>Cek pada bulan ini</th><th>Jadwal sekarang</th><th>Cek berikutnya</th></tr></thead>
+        <thead><tr><th>Maintained</th><th>No</th><th>Program</th><th>Checks this month</th><th>Current schedule</th><th>Next check</th></tr></thead>
         <tbody>{tracked.map((t, i) => {
           const checks = (hist[t.id] || []).filter(e => e.data?.mode === "maintenance");
           return (
             <tr key={t.id}>
               <td>{t.maintained_at ? <Pill color="#3F7613" bg="#EDF7DF">Maintained {fmtDate(t.maintained_at)}</Pill> : "-"}</td><td>{i + 1}</td>
-              <td><a onClick={() => go(`/clients/${client.id}/program/${t.id}`)}><b>{t.group_id ? `${group[t.group_id] || "Grup"}: ${t.title}` : t.title}</b></a></td>
-              <td>{checks.length ? <div className="row" style={{ gap: 6 }}>{checks.map(e => <span key={e.id} className={"mchip " + (e.success ? "pass" : "fail")} title={metric(t, e.data).display}>{fmtDate(e.date)}</span>)}</div> : <span className="muted">Belum ada cek</span>}</td>
+              <td><a onClick={() => go(`/clients/${client.id}/program/${t.id}`)}><b>{t.group_id ? `${group[t.group_id] || "Group"}: ${t.title}` : t.title}</b></a></td>
+              <td>{checks.length ? <div className="row" style={{ gap: 6 }}>{checks.map(e => <span key={e.id} className={"mchip " + (e.success ? "pass" : "fail")} title={metric(t, e.data).display}>{fmtDate(e.date)}</span>)}</div> : <span className="muted">No checks yet</span>}</td>
               <td>{t.status !== "mastered" ? <StatusPill status={t.status} /> : maintenanceLabel(t.maintenance)}{t.maintenance?.last_result === "fail" && t.status !== "mastered" && <div className="small muted">Re-open</div>}</td>
               <td>{t.status === "mastered" && t.maintenance?.next_due ? <span style={t.maintenance.next_due <= todayStr() ? { color: "#C96A0B", fontWeight: 600 } : null}>{fmtDate(t.maintenance.next_due)}</span> : "-"}</td>
             </tr>);
         })}</tbody>
-      </table> : <div className="muted">Belum ada target mastered. Target masuk ke sini otomatis setelah mastered.</div>}</Loader>
+      </table> : <div className="muted">No mastered targets yet. Targets appear here automatically once mastered.</div>}</Loader>
     </div>
   );
 }
@@ -81,30 +81,30 @@ function Caregiver({ ctx }) {
     setEdit(null); await state.reload(); }); };
   return (
     <div className="card">
-      <div className="row spread"><h2 style={{ margin: 0 }}>Caregiver training</h2><button className="btn primary sm" onClick={() => setEdit({ objective: "", definition: "", date_introduced: todayStr(), date_met: "", note: "" })}>Tambah training</button></div>
-      <p className="small muted">Minimal 30 menit konsultasi atau latihan dengan orang tua atau pengasuh. Klien baru (di bawah 1 bulan terapi): tiap 2 minggu. Klien lama: minimal sekali per kuartal. Tidak wajib untuk teleterapi.</p>
+      <div className="row spread"><h2 style={{ margin: 0 }}>Caregiver training</h2><button className="btn primary sm" onClick={() => setEdit({ objective: "", definition: "", date_introduced: todayStr(), date_met: "", note: "" })}>Add training</button></div>
+      <p className="small muted">At least 30 minutes of consultation or practice with the parent or caregiver. New clients (under 1 month of therapy): every 2 weeks. Existing clients: at least once a quarter. Not required for teletherapy.</p>
       {error && <div className="err">{error}</div>}
       <Loader state={state}>{rows => { const due = caregiverDue(client.date_admitted, rows.map(r => r.date_introduced).filter(Boolean).sort().at(-1), todayStr()); return (<>
-        {due.due ? <div className="info">Caregiver training sudah waktunya{due.next ? ` (jatuh tempo ${fmtDate(due.next)})` : ""}. Aturan untuk klien ini: {due.isNew ? "tiap 2 minggu" : "sekali per kuartal"}.</div>
-          : <div className="small muted" style={{ marginBottom: 10 }}>Training berikutnya paling lambat {fmtDate(due.next)}.</div>}
+        {due.due ? <div className="info">Caregiver training is due{due.next ? ` (due ${fmtDate(due.next)})` : ""}. Rule for this client: {due.isNew ? "every 2 weeks" : "once a quarter"}.</div>
+          : <div className="small muted" style={{ marginBottom: 10 }}>Next training due by {fmtDate(due.next)}.</div>}
         {rows.length ? <table className="t binder">
           <thead><tr><th>No</th><th>Caregiver's training objectives</th><th>Definition</th><th>Date introduced</th><th>Date met</th><th>Notes</th><th /></tr></thead>
           <tbody>{rows.map((r, i) => (
             <tr key={r.id}><td>{i + 1}</td><td><b>{r.objective}</b></td><td className="muted">{r.definition || "-"}</td><td>{r.date_introduced ? fmtDate(r.date_introduced) : "-"}</td><td>{r.date_met ? fmtDate(r.date_met) : "-"}</td><td className="muted">{r.note || "-"}</td>
-              <td style={{ textAlign: "right", whiteSpace: "nowrap" }}><button className="btn sm" onClick={() => setEdit({ ...r, definition: r.definition || "", date_met: r.date_met || "", note: r.note || "" })}>Ubah</button>{" "}
-                <button className="btn sm danger" onClick={() => { if (window.confirm(`Hapus "${r.objective}"?`)) act(async () => { await run(supabase.from("caregiver_trainings").delete().eq("id", r.id)); await state.reload(); }); }}>Hapus</button></td></tr>))}</tbody>
-        </table> : <div className="muted">Belum ada caregiver training yang dicatat.</div>}
+              <td style={{ textAlign: "right", whiteSpace: "nowrap" }}><button className="btn sm" onClick={() => setEdit({ ...r, definition: r.definition || "", date_met: r.date_met || "", note: r.note || "" })}>Edit</button>{" "}
+                <button className="btn sm danger" onClick={() => { if (window.confirm(`Delete "${r.objective}"?`)) act(async () => { await run(supabase.from("caregiver_trainings").delete().eq("id", r.id)); await state.reload(); }); }}>Delete</button></td></tr>))}</tbody>
+        </table> : <div className="muted">No caregiver training recorded yet.</div>}
       </>); }}</Loader>
-      {edit && <Modal title={edit.id ? "Ubah caregiver training" : "Caregiver training baru"} onClose={() => setEdit(null)}>
+      {edit && <Modal title={edit.id ? "Edit caregiver training" : "New caregiver training"} onClose={() => setEdit(null)}>
         <form onSubmit={save}>
-          <Field label="Objective (isi dengan target)"><input required value={edit.objective} onChange={e => setEdit({ ...edit, objective: e.target.value })} /></Field>
-          <Field label="Definition (harus objektif)"><textarea value={edit.definition} onChange={e => setEdit({ ...edit, definition: e.target.value })} /></Field>
+          <Field label="Objective (fill in with the target)"><input required value={edit.objective} onChange={e => setEdit({ ...edit, objective: e.target.value })} /></Field>
+          <Field label="Definition (must be objective)"><textarea value={edit.definition} onChange={e => setEdit({ ...edit, definition: e.target.value })} /></Field>
           <div className="grid2">
             <Field label="Date introduced"><input type="date" value={edit.date_introduced || ""} onChange={e => setEdit({ ...edit, date_introduced: e.target.value })} /></Field>
             <Field label="Date met"><input type="date" value={edit.date_met || ""} onChange={e => setEdit({ ...edit, date_met: e.target.value })} /></Field>
           </div>
           <Field label="Notes"><input value={edit.note} onChange={e => setEdit({ ...edit, note: e.target.value })} /></Field>
-          <button className="btn primary" disabled={busy}>Simpan</button>
+          <button className="btn primary" disabled={busy}>Save</button>
         </form></Modal>}
     </div>
   );
@@ -129,8 +129,8 @@ function Probes({ ctx }) {
   return (
     <>
       <div className="card">
-        <div className="row spread"><h2 style={{ margin: 0 }}>Probe</h2><button className="btn primary sm" onClick={() => setAdd({ title: "", curriculum_id: "", probe_date: todayStr(), items: "" })}>Probe baru</button></div>
-        <p className="small muted">Untuk mengambil data awal yang valid. Tiap item dicoba 3 kali; ketuk kotak untuk Ya, ketuk lagi untuk Tidak. Semua Ya berarti PROBE-OUT (sudah bisa). Selain itu PROBE-IN, dan item yang belum bisa dapat langsung dijadikan target. Data probe lama tidak dihapus saat binder diperbarui.</p>
+        <div className="row spread"><h2 style={{ margin: 0 }}>Probe</h2><button className="btn primary sm" onClick={() => setAdd({ title: "", curriculum_id: "", probe_date: todayStr(), items: "" })}>New probe</button></div>
+        <p className="small muted">To get valid baseline data. Each item is tried 3 times; tap a box for Yes, tap again for No. All Yes means PROBE-OUT (can already do). Otherwise PROBE-IN, and the items not yet mastered can be made into targets right away. Old probe data is kept.</p>
         {error && <div className="err">{error}</div>}
       </div>
       <Loader state={state}>{rows => rows.length ? rows.map(p => {
@@ -138,32 +138,32 @@ function Probes({ ctx }) {
         return (
           <div key={p.id} className="card">
             <div className="row spread">
-              <div><div className="row small muted" style={{ gap: 6 }}><span className="cdot" style={{ background: cur[p.curriculum_id]?.color || "#C3CCD8" }} />{cur[p.curriculum_id]?.name || "Tanpa curriculum"}, {fmtDate(p.probe_date)}</div><b style={{ fontSize: 16 }}>{p.title}</b></div>
+              <div><div className="row small muted" style={{ gap: 6 }}><span className="cdot" style={{ background: cur[p.curriculum_id]?.color || "#C3CCD8" }} />{cur[p.curriculum_id]?.name || "No curriculum"}, {fmtDate(p.probe_date)}</div><b style={{ fontSize: 16 }}>{p.title}</b></div>
               <div className="row"><Pill color={PROBE_STATUS[st].color} bg={PROBE_STATUS[st].bg}>{PROBE_STATUS[st].label}</Pill>
-                {failing.length > 0 && !p.target_id && <button className="btn sm primary" onClick={() => setMake({ probe: p, failing })}>Jadikan target ({failing.length})</button>}
-                <button className="btn sm danger" onClick={() => { if (window.confirm(`Hapus probe "${p.title}"?`)) act(async () => { await run(supabase.from("probes").delete().eq("id", p.id)); await state.reload(); }); }}>Hapus</button></div>
+                {failing.length > 0 && !p.target_id && <button className="btn sm primary" onClick={() => setMake({ probe: p, failing })}>Make target ({failing.length})</button>}
+                <button className="btn sm danger" onClick={() => { if (window.confirm(`Delete the probe "${p.title}"?`)) act(async () => { await run(supabase.from("probes").delete().eq("id", p.id)); await state.reload(); }); }}>Delete</button></div>
             </div>
             <table className="t binder" style={{ marginTop: 10 }}>
-              <thead><tr><th>Item</th><th>Trial 1</th><th>Trial 2</th><th>Trial 3</th><th>Hasil</th><th>Notes</th></tr></thead>
+              <thead><tr><th>Item</th><th>Trial 1</th><th>Trial 2</th><th>Trial 3</th><th>Result</th><th>Notes</th></tr></thead>
               <tbody>{items.map((it, i) => (
                 <tr key={i}><td><b>{it.label}</b></td>
                   {[0, 1, 2].map(k => { const v = it.trials?.[k] ?? null; return (
-                    <td key={k}><button className={"pcell" + (v === true ? " y" : v === false ? " n" : "")} aria-label={`${it.label}, trial ${k + 1}: ${v === true ? "Ya" : v === false ? "Tidak" : "kosong"}`}
-                      onClick={() => setItems(p, items.map((x, j) => (j === i ? { ...x, trials: [0, 1, 2].map(m => (m === k ? cycle(x.trials?.[m]) : x.trials?.[m] ?? null)) } : x)))}>{v === true ? "Ya" : v === false ? "Tidak" : ""}</button></td>); })}
-                  <td>{!probeItemDone(it) ? <span className="muted">-</span> : probeItemPass(it) ? <span style={{ color: "var(--ok)", fontWeight: 600 }}>Sudah bisa</span> : <span style={{ color: "#A2540A", fontWeight: 600 }}>Perlu diajarkan</span>}</td>
-                  <td><input className="cellin" aria-label={`Catatan ${it.label}`} defaultValue={it.note || ""} onBlur={e => { if (e.target.value !== (it.note || "")) setItems(p, items.map((x, j) => (j === i ? { ...x, note: e.target.value } : x))); }} /></td></tr>))}</tbody>
+                    <td key={k}><button className={"pcell" + (v === true ? " y" : v === false ? " n" : "")} aria-label={`${it.label}, trial ${k + 1}: ${v === true ? "Yes" : v === false ? "No" : "empty"}`}
+                      onClick={() => setItems(p, items.map((x, j) => (j === i ? { ...x, trials: [0, 1, 2].map(m => (m === k ? cycle(x.trials?.[m]) : x.trials?.[m] ?? null)) } : x)))}>{v === true ? "Yes" : v === false ? "No" : ""}</button></td>); })}
+                  <td>{!probeItemDone(it) ? <span className="muted">-</span> : probeItemPass(it) ? <span style={{ color: "var(--ok)", fontWeight: 600 }}>Can already do</span> : <span style={{ color: "#A2540A", fontWeight: 600 }}>Needs teaching</span>}</td>
+                  <td><input className="cellin" aria-label={`Note ${it.label}`} defaultValue={it.note || ""} onBlur={e => { if (e.target.value !== (it.note || "")) setItems(p, items.map((x, j) => (j === i ? { ...x, note: e.target.value } : x))); }} /></td></tr>))}</tbody>
             </table>
           </div>);
-      }) : <div className="card muted">Belum ada probe untuk klien ini.</div>}</Loader>
-      {add && <Modal title="Probe baru" onClose={() => setAdd(null)}>
+      }) : <div className="card muted">No probes for this client yet.</div>}</Loader>
+      {add && <Modal title="New probe" onClose={() => setAdd(null)}>
         <form onSubmit={create}>
-          <Field label="Yang diprobe"><input required value={add.title} onChange={e => setAdd({ ...add, title: e.target.value })} placeholder="mis. Tacting noun verb" /></Field>
+          <Field label="What is probed"><input required value={add.title} onChange={e => setAdd({ ...add, title: e.target.value })} placeholder="e.g. Tacting noun verb" /></Field>
           <div className="grid2">
             <Field label="Curriculum"><select value={add.curriculum_id} onChange={e => setAdd({ ...add, curriculum_id: e.target.value })}><option value="">—</option>{curricula.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
-            <Field label="Tanggal"><input type="date" required value={add.probe_date} onChange={e => setAdd({ ...add, probe_date: e.target.value })} /></Field>
+            <Field label="Date"><input type="date" required value={add.probe_date} onChange={e => setAdd({ ...add, probe_date: e.target.value })} /></Field>
           </div>
-          <Field label="Item, satu per baris (kosongkan untuk konsep tanpa item)"><textarea className="long" style={{ minHeight: 140 }} value={add.items} onChange={e => setAdd({ ...add, items: e.target.value })} placeholder={"makan nasi\npegang kepala\npasang sepatu"} /></Field>
-          <button className="btn primary" disabled={busy}>Buat probe</button>
+          <Field label="Items, one per line (leave empty for a concept without items)"><textarea className="long" style={{ minHeight: 140 }} value={add.items} onChange={e => setAdd({ ...add, items: e.target.value })} placeholder={"eat rice\nhold head\nput on shoes"} /></Field>
+          <button className="btn primary" disabled={busy}>Create probe</button>
         </form></Modal>}
       {make && <TargetEditor mode="client" clientId={client.id} curricula={ctx.curricula} prompts={ctx.prompts} siblings={ctx.targets}
         initial={{ title: make.probe.title, curriculum_id: make.probe.curriculum_id || "", method: "trial", config: defaultConfig("trial"), status: "in_acquisition",

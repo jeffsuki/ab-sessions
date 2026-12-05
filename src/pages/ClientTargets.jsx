@@ -7,7 +7,7 @@ import { loadHistory, syncPriorityTargets } from "../lib/data.js";
 import { chartSvg, targetChart } from "../lib/chart.js";
 import TargetEditor from "./TargetEditor.jsx";
 
-export function FromDatabank({ ctx, onClose, onDone, onPick, title = "Ambil target dari databank", action = "Tambahkan" }) {
+export function FromDatabank({ ctx, onClose, onDone, onPick, title = "Add targets from databank", action = "Add" }) {
   const state = useLoad(() => run(supabase.from("databank_targets").select("*").order("title")), []);
   const [picked, setPicked] = useState(new Set());
   const [q, setQ] = useState("");
@@ -27,19 +27,19 @@ export function FromDatabank({ ctx, onClose, onDone, onPick, title = "Ambil targ
     <Modal wide title={title} onClose={onClose}>
       {error && <div className="err">{error}</div>}
       <Loader state={state}>{rows => {
-        if (!rows.length) return <div className="muted">Databank masih kosong. Isi lewat Pustaka, Databank.</div>;
+        if (!rows.length) return <div className="muted">The databank is empty. Fill it from Library, Databank.</div>;
         const have = new Set(ctx.targets.map(t => `${t.curriculum_id}|${t.title}`));
         const cats = ctx.curricula.map(c => ({ ...c, n: rows.filter(r => r.curriculum_id === c.id).length })).filter(c => c.n);
         const loose = rows.filter(r => !r.curriculum_id).length;
-        if (loose) cats.push({ id: "", name: "Tanpa curriculum", color: "#C3CCD8", n: loose });
+        if (loose) cats.push({ id: "", name: "No curriculum", color: "#C3CCD8", n: loose });
         const active = cur === null ? cats[0].id : cur;
         const text = q.trim().toLowerCase();
         const shown = text ? rows.filter(r => `${r.title} ${r.simplified_description || ""}`.toLowerCase().includes(text)) : rows.filter(r => (r.curriculum_id || "") === active);
         const name = Object.fromEntries(cats.map(c => [c.id, c.name]));
         const groups = {};
-        shown.forEach(r => { const k = (text ? `${name[r.curriculum_id || ""] || "Lainnya"}, ` : "") + (r.subcategory || "Lainnya"); (groups[k] ||= []).push(r); });
+        shown.forEach(r => { const k = (text ? `${name[r.curriculum_id || ""] || "Other"}, ` : "") + (r.subcategory || "Other"); (groups[k] ||= []).push(r); });
         return (<>
-          <input className="input" style={{ marginBottom: 12 }} placeholder="Cari di semua curriculum" value={q} onChange={e => setQ(e.target.value)} />
+          <input className="input" style={{ marginBottom: 12 }} placeholder="Search all curricula" value={q} onChange={e => setQ(e.target.value)} />
           <div className="bank">
             <nav className="bank-cats" aria-label="Curriculum">{cats.map(c => (
               <button key={c.id} className={!text && active === c.id ? "on" : ""} onClick={() => { setCur(c.id); setQ(""); }}>
@@ -48,21 +48,21 @@ export function FromDatabank({ ctx, onClose, onDone, onPick, title = "Ambil targ
               {Object.entries(groups).map(([g, items]) => {
                 const ids = items.map(r => r.id), all = ids.every(id => picked.has(id));
                 return (<div key={g}>
-                  <div className="bank-h"><span>{g}</span><a onClick={() => setMany(ids, !all)}>{all ? "Batalkan semua" : "Pilih semua"}</a></div>
+                  <div className="bank-h"><span>{g}</span><a onClick={() => setMany(ids, !all)}>{all ? "Clear all" : "Select all"}</a></div>
                   {items.map(r => (
                     <label key={r.id} className="pick">
                       <input type="checkbox" checked={picked.has(r.id)} onChange={() => setMany([r.id], !picked.has(r.id))} />
-                      <span><b>{r.title}</b><span className="small muted"> {METHODS[r.method]}</span>{have.has(`${r.curriculum_id}|${r.title}`) && <span className="small" style={{ color: "var(--ok)" }}> sudah ada di klien ini</span>}
+                      <span><b>{r.title}</b><span className="small muted"> {METHODS[r.method]}</span>{have.has(`${r.curriculum_id}|${r.title}`) && <span className="small" style={{ color: "var(--ok)" }}> already on this client</span>}
                         {r.simplified_description && <span className="small muted" style={{ display: "block" }}>{r.simplified_description}</span>}</span></label>))}
                 </div>);
               })}
-              {!shown.length && <div className="muted">Tidak ada target yang cocok.</div>}
+              {!shown.length && <div className="muted">No matching targets.</div>}
             </div>
           </div>
           <div className="row" style={{ marginTop: 14 }}>
             <button className="btn primary" disabled={busy || !picked.size} onClick={() => add(rows)}>{action} {picked.size || ""} target</button>
-            {!onPick && <><label className="switch"><input type="checkbox" checked={startNow} onChange={e => setStartNow(e.target.checked)} />Langsung diajarkan (In acquisition)</label>
-            <span className="small muted">{startNow ? "Target langsung masuk ke sesi berikutnya." : "Target menunggu dengan status Pending."}</span></>}
+            {!onPick && <><label className="switch"><input type="checkbox" checked={startNow} onChange={e => setStartNow(e.target.checked)} />Teach right away (In acquisition)</label>
+            <span className="small muted">{startNow ? "Targets go straight into the next session." : "Targets wait with the status Pending."}</span></>}
           </div>
         </>);
       }}</Loader>
@@ -107,24 +107,24 @@ function ProbeGoal({ target, probe, ctx, onClose, onDone }) {
       {target.simplified_description && <p className="muted" style={{ marginTop: 0 }}>{target.simplified_description}</p>}
       {error && <div className="err">{error}</div>}
       <div style={{ overflowX: "auto" }}><table className="t binder">
-        <thead><tr><th>Item</th><th>Trial 1</th><th>Trial 2</th><th>Trial 3</th><th>Hasil</th><th /></tr></thead>
+        <thead><tr><th>Item</th><th>Trial 1</th><th>Trial 2</th><th>Trial 3</th><th>Result</th><th /></tr></thead>
         <tbody>{items.map((it, i) => (
           <tr key={it.label}><td><b>{it.label}</b></td>
             {it.trials.map((v, k) => <td key={k}><button type="button" className={"pcell" + (v === true ? " y" : v === false ? " n" : "")}
-              aria-label={`${it.label}, trial ${k + 1}: ${v === true ? "Ya" : v === false ? "Tidak" : "kosong"}`} onClick={() => cycle(i, k)}>{v === true ? "Ya" : v === false ? "Tidak" : ""}</button></td>)}
-            <td>{!probeItemDone(it) ? <span className="muted">-</span> : probeItemPass(it) ? <span style={{ color: "var(--ok)", fontWeight: 600 }}>Sudah bisa</span> : <span style={{ color: "#A2540A", fontWeight: 600 }}>Perlu diajarkan</span>}</td>
-            <td>{items.length > 1 && <button type="button" className="btn sm" aria-label={`Hapus ${it.label}`} onClick={() => setItems(items.filter((_, j) => j !== i))}>Hapus</button>}</td></tr>))}</tbody>
+              aria-label={`${it.label}, trial ${k + 1}: ${v === true ? "Yes" : v === false ? "No" : "empty"}`} onClick={() => cycle(i, k)}>{v === true ? "Yes" : v === false ? "No" : ""}</button></td>)}
+            <td>{!probeItemDone(it) ? <span className="muted">-</span> : probeItemPass(it) ? <span style={{ color: "var(--ok)", fontWeight: 600 }}>Can already do</span> : <span style={{ color: "#A2540A", fontWeight: 600 }}>Needs teaching</span>}</td>
+            <td>{items.length > 1 && <button type="button" className="btn sm" aria-label={`Remove ${it.label}`} onClick={() => setItems(items.filter((_, j) => j !== i))}>Delete</button>}</td></tr>))}</tbody>
       </table></div>
-      <p className="small muted">Ketuk kotak untuk Ya, ketuk lagi untuk Tidak. Program dengan beberapa item (misalnya daftar benda untuk tact) bisa diprobe per item.</p>
+      <p className="small muted">Tap a box for Yes, tap again for No. A program with several items (for example a list of objects to tact) can be probed per item.</p>
       <div className="row" style={{ alignItems: "flex-end" }}>
-        <div className="grow"><Field label="Tambah item, satu per baris"><textarea rows={2} value={more} onChange={e => setMore(e.target.value)} /></Field></div>
-        <button type="button" className="btn" style={{ marginBottom: 12 }} onClick={addItems}>Tambah</button>
+        <div className="grow"><Field label="Add items, one per line"><textarea rows={2} value={more} onChange={e => setMore(e.target.value)} /></Field></div>
+        <button type="button" className="btn" style={{ marginBottom: 12 }} onClick={addItems}>Add</button>
       </div>
       <div className="row" style={{ marginTop: 6 }}>
-        {st === "probe_out" && <button className="btn primary" disabled={busy} onClick={pass}>Selesai: sudah dikuasai</button>}
-        {done && failing.length > 0 && <button className="btn primary" disabled={busy} onClick={teach}>Mulai ajarkan{items.length > 1 ? ` (${failing.length} item)` : ""}</button>}
-        {st !== "probe_out" && <button className="btn" disabled={busy} onClick={save}>Simpan, lanjutkan nanti</button>}
-        <span className="small muted">{st === "probe_out" ? "Semua benar: program selesai, tidak diajarkan dan tanpa maintenance." : done ? "Yang sudah bisa dilewati; yang belum langsung In acquisition." : "Isi ketiga trial untuk setiap item."}</span>
+        {st === "probe_out" && <button className="btn primary" disabled={busy} onClick={pass}>Done: already mastered</button>}
+        {done && failing.length > 0 && <button className="btn primary" disabled={busy} onClick={teach}>Start teaching{items.length > 1 ? ` (${failing.length} item)` : ""}</button>}
+        {st !== "probe_out" && <button className="btn" disabled={busy} onClick={save}>Save, continue later</button>}
+        <span className="small muted">{st === "probe_out" ? "All correct: the program is complete, not taught and with no maintenance." : done ? "Items already mastered are skipped; the rest go straight to In acquisition." : "Fill in all three trials for each item."}</span>
       </div>
     </Modal>
   );
@@ -141,16 +141,16 @@ function TargetDetail({ target, ctx }) {
   const cur = ctx.curricula.find(c => c.id === target.curriculum_id);
   const staff = Object.fromEntries(ctx.staff.map(s => [s.id, s.full_name]));
   const setStatus = to => act(async () => { await run(supabase.from("targets").update(statusPatch(target.status, to, todayStr())).eq("id", target.id)); await ctx.reload(); });
-  const remove = () => { if (window.confirm(`Hapus target "${target.title}" beserta seluruh datanya?`)) act(async () => { await run(supabase.from("targets").delete().eq("id", target.id)); go(`/clients/${ctx.client.id}/program`); await ctx.reload(); }); };
+  const remove = () => { if (window.confirm(`Delete the target "${target.title}" with all its data?`)) act(async () => { await run(supabase.from("targets").delete().eq("id", target.id)); go(`/clients/${ctx.client.id}/program`); await ctx.reload(); }); };
   const next = ctx.targets.find(t => t.id === target.next_target_id);
 
   return (
     <>
-      <a className="small" onClick={() => go(`/clients/${ctx.client.id}/program`)}>Kembali ke semua program</a>
+      <a className="small" onClick={() => go(`/clients/${ctx.client.id}/program`)}>Back to all programs</a>
       <div className="card" style={{ marginTop: 8 }}>
         <div className="row spread">
-          <div><div className="row small muted" style={{ gap: 6 }}><span className="cdot" style={{ background: cur?.color || "#C3CCD8" }} />{cur?.name || "Tanpa curriculum"}, {METHODS[target.method]}</div><h1>{target.title}</h1></div>
-          <div className="row"><StatusPill status={target.status} /><button className="btn sm" onClick={() => setEditing(true)}>Ubah</button><button className="btn sm danger" onClick={remove}>Hapus</button></div>
+          <div><div className="row small muted" style={{ gap: 6 }}><span className="cdot" style={{ background: cur?.color || "#C3CCD8" }} />{cur?.name || "No curriculum"}, {METHODS[target.method]}</div><h1>{target.title}</h1></div>
+          <div className="row"><StatusPill status={target.status} /><button className="btn sm" onClick={() => setEditing(true)}>Edit</button><button className="btn sm danger" onClick={remove}>Delete</button></div>
         </div>
         <div className="bar" />
         {error && <div className="err">{error}</div>}
@@ -158,18 +158,18 @@ function TargetDetail({ target, ctx }) {
           <div><div className="small muted">Clinical description</div>{target.clinical_description || "-"}</div>
           <div><div className="small muted">Simplified description</div>{target.simplified_description || "-"}</div>
           <div><div className="small muted">Goal &amp; success metric</div><b>{goalText(target)}</b></div>
-          <div><div className="small muted">Rekomendasi mastery</div>{target.rec_rule === "off" ? "Tidak aktif" : `${target.rec_count} sesi berhasil ${target.rec_rule === "consecutive" ? "berturut-turut" : "(total)"}`}</div>
-          <div><div className="small muted">Maintenance</div>{target.status !== "mastered" ? "Mulai setelah mastered" : `${maintenanceLabel(target.maintenance)}${target.maintenance?.next_due ? `, cek berikutnya ${fmtDate(target.maintenance.next_due)}` : ""}`}</div>
+          <div><div className="small muted">Mastery recommendations</div>{target.rec_rule === "off" ? "Inactive" : `${target.rec_count} successful sessions ${target.rec_rule === "consecutive" ? "in a row" : "(total)"}`}</div>
+          <div><div className="small muted">Maintenance</div>{target.status !== "mastered" ? "Start after mastered" : `${maintenanceLabel(target.maintenance)}${target.maintenance?.next_due ? `, next check ${fmtDate(target.maintenance.next_due)}` : ""}`}</div>
           <div><div className="small muted">Prompt hierarchy</div>{target.prompt_hierarchy || "-"}</div>
           <div><div className="small muted">Expected completion</div>{monthName(target.expected_month) || "-"}</div>
-          <div><div className="small muted">Target berikutnya</div>{next ? next.title : "-"}</div>
+          <div><div className="small muted">Next target</div>{next ? next.title : "-"}</div>
         </div>
         <div className="row small muted" style={{ marginTop: 12 }}>
           <span>Introduced: {fmtDate(target.introduced_at)}</span><span>Paused: {fmtDate(target.paused_at)}</span><span>Reintroduced: {fmtDate(target.reintroduced_at)}</span>
           <span>Mastered: {fmtDate(target.mastered_at)}</span><span>Discontinued: {fmtDate(target.discontinued_at)}</span>
         </div>
         <div className="row" style={{ marginTop: 12 }}>
-          <span className="small muted">Ubah status:</span>
+          <span className="small muted">Change status:</span>
           {Object.keys(STATUSES).filter(s => s !== target.status).map(s => <button key={s} className="btn sm" onClick={() => setStatus(s)}>{STATUSES[s].label}</button>)}
         </div>
       </div>
@@ -184,18 +184,18 @@ function TargetDetail({ target, ctx }) {
         <div className="card">
           <h2>Session records ({entries.length})</h2>
           {entries.length ? <table className="t">
-            <thead><tr><th>Tanggal</th><th>Hasil</th><th>Goal</th><th>Dicatat oleh</th><th>Komentar</th></tr></thead>
+            <thead><tr><th>Date</th><th>Result</th><th>Goal</th><th>Recorded by</th><th>Comments</th></tr></thead>
             <tbody>{[...entries].reverse().map(e => (
               <tr key={e.id}><td>{fmtDate(e.date)}</td><td>{metric(target, e.data).display}</td>
-                <td>{e.success ? <Pill color="#3F7613" bg="#EDF7DF">Tercapai</Pill> : <Pill color="#A2540A" bg="#FDEBD8">Belum</Pill>}</td>
+                <td>{e.success ? <Pill color="#3F7613" bg="#EDF7DF">Met</Pill> : <Pill color="#A2540A" bg="#FDEBD8">Not yet</Pill>}</td>
                 <td>{staff[e.staff_id] || "-"}</td><td className="muted">{e.comment || "-"}</td></tr>
-            ))}</tbody></table> : <div className="muted">Belum ada sesi yang mencatat target ini.</div>}
+            ))}</tbody></table> : <div className="muted">No session has recorded this target yet.</div>}
         </div>
         {phase && <Modal title="Phase line" onClose={() => setPhase(null)}>
           <form onSubmit={e => { e.preventDefault(); act(async () => { await run(supabase.from("phase_lines").insert({ target_id: target.id, ...phase })); setPhase(null); await state.reload(); }); }}>
-            <Field label="Tanggal"><input type="date" required value={phase.line_date} onChange={e => setPhase({ ...phase, line_date: e.target.value })} /></Field>
-            <Field label="Label (mis. Ganti prompt, Ganti terapis)"><input required value={phase.label} onChange={e => setPhase({ ...phase, label: e.target.value })} /></Field>
-            <button className="btn primary">Simpan</button>
+            <Field label="Date"><input type="date" required value={phase.line_date} onChange={e => setPhase({ ...phase, line_date: e.target.value })} /></Field>
+            <Field label="Label (e.g. Prompt change, Therapist change)"><input required value={phase.label} onChange={e => setPhase({ ...phase, label: e.target.value })} /></Field>
+            <button className="btn primary">Save</button>
           </form></Modal>}
       </>)}</Loader>
       {editing && <TargetEditor mode="client" initial={target} clientId={ctx.client.id} curricula={ctx.curricula} prompts={ctx.prompts} siblings={ctx.targets}
@@ -214,33 +214,33 @@ function GroupDetail({ group, ctx }) {
   const add = e => { e.preventDefault(); const names = [...new Set(item.split(",").map(x => x.trim()).filter(Boolean))]; if (!names.length) return;
     act(async () => { await run(supabase.from("targets").insert(names.map(n => ({ ...shared, title: n, group_id: group.id, status: "pending" })))); setItem(""); await ctx.reload(); }); };
   const setAll = (from, to) => act(async () => { for (const k of kids.filter(x => x.status === from)) await run(supabase.from("targets").update(statusPatch(from, to, todayStr())).eq("id", k.id)); await ctx.reload(); });
-  const remove = () => { if (window.confirm(`Hapus grup "${group.title}" beserta ${kids.length} item dan seluruh datanya?`)) act(async () => { await run(supabase.from("targets").delete().eq("id", group.id)); go(`/clients/${ctx.client.id}/program`); await ctx.reload(); }); };
+  const remove = () => { if (window.confirm(`Delete the group "${group.title}" with its ${kids.length} items and all their data?`)) act(async () => { await run(supabase.from("targets").delete().eq("id", group.id)); go(`/clients/${ctx.client.id}/program`); await ctx.reload(); }); };
   const count = s => kids.filter(k => k.status === s).length;
   return (
     <>
-      <a className="small" onClick={() => go(`/clients/${ctx.client.id}/program`)}>Kembali ke semua program</a>
+      <a className="small" onClick={() => go(`/clients/${ctx.client.id}/program`)}>Back to all programs</a>
       <div className="card" style={{ marginTop: 8 }}>
         <div className="row spread">
-          <div><div className="row small muted" style={{ gap: 6 }}><span className="cdot" style={{ background: cur?.color || "#C3CCD8" }} />{cur?.name || "Tanpa curriculum"}, grup target, {METHODS[group.method]}</div><h1>{group.title}</h1></div>
-          <button className="btn sm danger" onClick={remove}>Hapus grup</button>
+          <div><div className="row small muted" style={{ gap: 6 }}><span className="cdot" style={{ background: cur?.color || "#C3CCD8" }} />{cur?.name || "No curriculum"}, grup target, {METHODS[group.method]}</div><h1>{group.title}</h1></div>
+          <button className="btn sm danger" onClick={remove}>Delete group</button>
         </div>
         {error && <div className="err" style={{ marginTop: 10 }}>{error}</div>}
-        <p className="small muted">Kriteria tiap item: {goalText(group)}. {group.simplified_description}</p>
-        <div className="row small muted"><span>{kids.length} item</span><span>{count("in_acquisition")} sedang diajarkan</span><span>{count("pending")} menunggu</span><span>{count("mastered")} mastered</span></div>
+        <p className="small muted">Criteria for each item: {goalText(group)}. {group.simplified_description}</p>
+        <div className="row small muted"><span>{kids.length} item</span><span>{count("in_acquisition")} in acquisition</span><span>{count("pending")} pending</span><span>{count("mastered")} mastered</span></div>
         <div className="row" style={{ marginTop: 12 }}>
-          {count("pending") > 0 && <button className="btn sm" onClick={() => setAll("pending", "in_acquisition")}>Mulai ajarkan semua yang menunggu</button>}
+          {count("pending") > 0 && <button className="btn sm" onClick={() => setAll("pending", "in_acquisition")}>Start teaching all pending</button>}
         </div>
       </div>
       <div className="card">
         <h2>Item</h2>
         <div className="list">{kids.map(k => (
           <div key={k.id} className="item click" onClick={() => go(`/clients/${ctx.client.id}/program/${k.id}`)}>
-            <div className="grow"><b>{k.title}</b><div className="small muted">{k.mastered_at ? `Mastered ${fmtDate(k.mastered_at)}` : k.introduced_at ? `Diajarkan sejak ${fmtDate(k.introduced_at)}` : "Belum diajarkan"}</div></div>
+            <div className="grow"><b>{k.title}</b><div className="small muted">{k.mastered_at ? `Mastered ${fmtDate(k.mastered_at)}` : k.introduced_at ? `Taught since ${fmtDate(k.introduced_at)}` : "Not taught yet"}</div></div>
             <StatusPill status={k.status} />
           </div>))}</div>
         <form className="row" style={{ marginTop: 12 }} onSubmit={add}>
-          <input className="input grow" style={{ margin: 0 }} placeholder="Tambah item, pisahkan dengan koma" value={item} onChange={e => setItem(e.target.value)} />
-          <button className="btn primary">Tambah item</button>
+          <input className="input grow" style={{ margin: 0 }} placeholder="Add items, separated by commas" value={item} onChange={e => setItem(e.target.value)} />
+          <button className="btn primary">Add item</button>
         </form>
       </div>
     </>
@@ -280,7 +280,7 @@ export default function ClientTargets({ ctx, sub }) {
         <option value="">Prompt hierarchy</option>{PROMPT_HIERARCHIES.map(h => <option key={h}>{h}</option>)}</select>
       <input className="cellin" type="month" aria-label={`Expected completion ${t.title}`} title="Expected completion" value={(t.expected_month || "").slice(0, 7)} style={late ? { color: "#C96A0B", fontWeight: 600 } : null}
         onChange={e => save(t, { expected_month: e.target.value ? `${e.target.value}-01` : null })} />
-      <input className="cellin note" aria-label={`Notes ${t.title}`} defaultValue={t.binder_note || ""} placeholder={late ? "Alasan melewati perkiraan" : "Notes"}
+      <input className="cellin note" aria-label={`Notes ${t.title}`} defaultValue={t.binder_note || ""} placeholder={late ? "Reason for passing the expected date" : "Notes"}
         onBlur={e => { const v = e.target.value.trim() || null; if (v !== (t.binder_note || null)) save(t, { binder_note: v }); }} />
     </div>); };
   const real = ctx.targets.filter(isItem);                       // a group is only a container
@@ -293,7 +293,7 @@ export default function ClientTargets({ ctx, sub }) {
     : match(t))).sort(byStatus);
   const groups = [];
   rows.forEach(t => {
-    const name = cur[t.curriculum_id]?.name || "Tanpa curriculum";
+    const name = cur[t.curriculum_id]?.name || "No curriculum";
     let g = groups.find(x => x.name === name);
     if (!g) groups.push(g = { name, color: cur[t.curriculum_id]?.color || "#C3CCD8", items: [] });
     g.items.push(t);
@@ -303,17 +303,17 @@ export default function ClientTargets({ ctx, sub }) {
     <>
       {beginError && <div className="err">{beginError}</div>}
       <div className="row" style={{ marginBottom: 10 }}>
-        <input className="input grow" style={{ margin: 0, maxWidth: 320 }} placeholder="Cari program" value={q} onChange={e => setQ(e.target.value)} />
+        <input className="input grow" style={{ margin: 0, maxWidth: 320 }} placeholder="Search programs" value={q} onChange={e => setQ(e.target.value)} />
         <span className="grow" />
-        <button className="btn" onClick={() => setBank(true)}>Ambil dari databank</button>
-        <button className="btn primary" onClick={() => setAdding(true)}>Tambah target</button>
+        <button className="btn" onClick={() => setBank(true)}>Add from databank</button>
+        <button className="btn primary" onClick={() => setAdding(true)}>Add target</button>
       </div>
       {probing && <ProbeGoal target={probing} probe={probeOf(probing)} ctx={ctx} onClose={() => setProbing(null)}
         onDone={async () => { setProbing(null); await pri.reload(); await ctx.reload(); }} />}
-      <p className="small muted" style={{ marginTop: 0 }}>Program dari prioritas program masuk otomatis sebagai Pending. Probe dulu; tandai In acquisition supaya ikut di sesi berikutnya. Lengkapi Prompt hierarchy, Expected completion dan Notes di tiap baris.</p>
+      <p className="small muted" style={{ marginTop: 0 }}>Programs from the priority program arrive automatically as Pending. Probe first; mark In acquisition to include a program in the next session. Fill in Prompt hierarchy, Expected completion and Notes on each row.</p>
       <div className="chips">
-        <button className={"chip" + (filter === "open" ? " on" : "")} onClick={() => setFilter("open")}>Berjalan dan pending ({real.filter(t => OPEN.includes(t.status)).length})</button>
-        <button className={"chip" + (filter === "all" ? " on" : "")} onClick={() => setFilter("all")}>Semua, termasuk selesai ({real.length})</button>
+        <button className={"chip" + (filter === "open" ? " on" : "")} onClick={() => setFilter("open")}>Running and pending ({real.filter(t => OPEN.includes(t.status)).length})</button>
+        <button className={"chip" + (filter === "all" ? " on" : "")} onClick={() => setFilter("all")}>All, including completed ({real.length})</button>
         {STATUS_ORDER.map(k => { const n = real.filter(t => t.status === k).length; return n ? <button key={k} className={"chip" + (filter === k ? " on" : "")} onClick={() => setFilter(k)}>{STATUSES[k].label} ({n})</button> : null; })}
       </div>
       {groups.length ? groups.map(g => (
@@ -324,9 +324,9 @@ export default function ClientTargets({ ctx, sub }) {
             return (
               <div key={t.id} className="tgroup">
                 <div className="item click prow" onClick={() => go(`/clients/${ctx.client.id}/program/${t.id}`)}>
-                  <div className="grow"><b>{t.title}</b>{hasPriority && !t.priority_item_id && <> <Pill color="#A2540A" bg="#FDEBD8">Di luar prioritas</Pill></>}<div className="small muted">Grup, {all.length} item, {all.filter(k => k.status === "mastered").length} mastered. {METHODS[t.method]}. {goalText(t)}</div></div>
+                  <div className="grow"><b>{t.title}</b>{hasPriority && !t.priority_item_id && <> <Pill color="#A2540A" bg="#FDEBD8">Outside priority</Pill></>}<div className="small muted">Group, {all.length} item, {all.filter(k => k.status === "mastered").length} mastered. {METHODS[t.method]}. {goalText(t)}</div></div>
                   <Plan t={t} />
-                  {waiting.length > 0 && <button className="btn sm" onClick={e => { e.stopPropagation(); beginAll(waiting); }}>Mulai ajarkan semua</button>}
+                  {waiting.length > 0 && <button className="btn sm" onClick={e => { e.stopPropagation(); beginAll(waiting); }}>Start teaching all</button>}
                 </div>
                 {shown.map(k => (
                   <div key={k.id} className="item click sub" onClick={() => go(`/clients/${ctx.client.id}/program/${k.id}`)}>
@@ -336,14 +336,14 @@ export default function ClientTargets({ ctx, sub }) {
               </div>);
           })() : (
             <div key={t.id} className="item click prow" onClick={() => go(`/clients/${ctx.client.id}/program/${t.id}`)}>
-              <div className="grow"><b>{t.title}</b>{hasPriority && !t.priority_item_id && <> <Pill color="#A2540A" bg="#FDEBD8">Di luar prioritas</Pill></>}
+              <div className="grow"><b>{t.title}</b>{hasPriority && !t.priority_item_id && <> <Pill color="#A2540A" bg="#FDEBD8">Outside priority</Pill></>}
                 {t.simplified_description && <div className="small">{t.simplified_description}</div>}<div className="small muted">{METHODS[t.method]}. {goalText(t)}</div></div>
               <Plan t={t} />
-              {t.status === "pending" && <button className="btn sm" onClick={e => { e.stopPropagation(); setProbing(t); }}>{probeOf(t) ? "Lanjutkan probe" : "Probe"}</button>}
+              {t.status === "pending" && <button className="btn sm" onClick={e => { e.stopPropagation(); setProbing(t); }}>{probeOf(t) ? "Continue probe" : "Probe"}</button>}
               <Mark t={t} />
             </div>))}</div>
         </div>
-      )) : <div className="card muted" style={{ marginTop: 14 }}>{ctx.targets.length ? "Tidak ada program yang cocok." : "Belum ada program. Tambah target baru atau ambil dari databank."}</div>}
+      )) : <div className="card muted" style={{ marginTop: 14 }}>{ctx.targets.length ? "No matching programs." : "No programs yet. Add a new target or take one from the databank."}</div>}
       {adding && <TargetEditor mode="client" clientId={ctx.client.id} curricula={ctx.curricula} prompts={ctx.prompts} siblings={ctx.targets}
         onClose={() => setAdding(false)} onSaved={() => { setAdding(false); ctx.reload(); }} />}
       {bank && <FromDatabank ctx={ctx} onClose={() => setBank(false)} onDone={() => { setBank(false); ctx.reload(); }} />}

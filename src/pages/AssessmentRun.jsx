@@ -22,14 +22,14 @@ export default function AssessmentRun({ type, clientId, me }) {
   }, [clientId, type]);
   const Form = FORMS[type];
   const back = () => go(`/clients/${clientId}/assessment`);
-  if (!Form) return <div className="card">Jenis asesmen tidak dikenal.</div>;
+  if (!Form) return <div className="card">Unknown assessment type.</div>;
   return (
     <Loader state={state}>{({ client, round }) => (<>
       <div className="row spread" style={{ marginBottom: 12 }}>
         <div><a className="small" onClick={back}>‹ {client.full_name}</a><h1 style={{ margin: "2px 0 0" }}>{BT_TYPES[type]}</h1></div>
-        <span className="small muted">Isian tersimpan otomatis di perangkat ini sampai Anda menyimpannya ke database.</span>
+        <span className="small muted">Entries are kept on this device automatically until you save them to the database.</span>
       </div>
-      <Suspense fallback={<div className="card muted">Memuat formulir</div>}>
+      <Suspense fallback={<div className="card muted">Loading form</div>}>
         <Form clientId={client.id} round={round} draftId={draftKey(`assess-${type}`, client.id)} onSaved={back}
           initial={{ nama: client.full_name, noClient: client.client_no || "", tanggalLahir: client.date_of_birth || "", usia: client.date_of_birth ? ageText(client.date_of_birth) : "",
             jenisKelamin: client.gender || "", asesor: me.full_name || "", tanggalAsesmen: todayStr() }} />

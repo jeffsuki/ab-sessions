@@ -9,15 +9,15 @@ export default function Team({ me }) {
 
   return (
     <>
-      <h1 style={{ marginBottom: 14 }}>Staf &amp; akses</h1>
+      <h1 style={{ marginBottom: 14 }}>Staff &amp; access</h1>
       <div className="card small muted">
-        Staf baru membuat akun sendiri di halaman masuk (Daftar). Akun baru tidak bisa melihat data apa pun sampai admin mengaktifkannya di sini.
+        New staff create their own account on the sign-in page (Sign up). A new account cannot see any data until an admin activates it here.
       </div>
       {error && <div className="err">{error}</div>}
       <Loader state={state}>{staff => (
         <div className="card">
           <table className="t">
-            <thead><tr><th>Nama</th><th>Email</th><th>Peran</th><th>Status</th></tr></thead>
+            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th></tr></thead>
             <tbody>{staff.map(s => (
               <tr key={s.id}>
                 <td><b>{s.full_name}</b>{s.id === me.id && <span className="muted"> (Anda)</span>}</td>
@@ -28,8 +28,8 @@ export default function Team({ me }) {
                     </select>
                   : s.role}</td>
                 <td>{isAdmin && s.id !== me.id
-                  ? <button className={"btn sm " + (s.active ? "danger" : "primary")} onClick={() => patch(s.id, { active: !s.active })}>{s.active ? "Nonaktifkan" : "Aktifkan"}</button>
-                  : s.active ? "Aktif" : "Belum aktif"}</td>
+                  ? <button className={"btn sm " + (s.active ? "danger" : "primary")} onClick={() => patch(s.id, { active: !s.active })}>{s.active ? "Deactivate" : "Activate"}</button>
+                  : s.active ? "Active" : "Not active"}</td>
               </tr>
             ))}</tbody>
           </table>

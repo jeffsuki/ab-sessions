@@ -26,14 +26,14 @@ function blankReport(id, client, targets, me) {
 
 // Server copy of a report, sent whole each time (idempotent: safe to retry).
 const pushReport = v => run(supabase.from("reports").upsert({
-  ...pick(v), title: (v.title || "").trim() || "Laporan tanpa judul", updated_at: new Date().toISOString(),
+  ...pick(v), title: (v.title || "").trim() || "Untitled report", updated_at: new Date().toISOString(),
 }).select("id"));
 
 const SYNC_TEXT = {
-  synced: "Tersimpan",
-  pending: "Tersimpan di perangkat ini, mengirim",
-  sending: "Tersimpan di perangkat ini, mengirim",
-  offline: "Tersimpan di perangkat ini, menunggu sinyal",
+  synced: "Saved",
+  pending: "Saved on this device, sending",
+  sending: "Saved on this device, sending",
+  offline: "Saved on this device, waiting for signal",
 };
 
 export default function ReportEditor({ clientId, reportId, me }) {
@@ -53,7 +53,7 @@ export default function ReportEditor({ clientId, reportId, me }) {
       snap = { client, targets, curricula, therapists: staff.filter(s => links.some(l => l.staff_id === s.id)).map(s => s.full_name) };
       server = rows[0] || null;
     } catch (e) {
-      if (!local?.snap) throw new Error("Tidak ada sinyal, dan laporan ini belum pernah dibuka di perangkat ini.");
+      if (!local?.snap) throw new Error("No signal, and this report has never been opened on this device.");
       snap = local.snap; offlineOpen = true;
     }
     const unsent = !!local?.dirty;
@@ -104,17 +104,17 @@ function Editor({ d, draftKeyName, clientId }) {
     setHist(h => ({ ...h, error: "" }));
     loadHistory(allIds.split(","), { from: v.date_from, to: v.date_to }).then(
       data => live && setHist({ data, error: "" }),
-      () => live && setHist(h => ({ data: h.data, error: "Data sesi belum bisa dimuat karena sinyal. Catatan tetap bisa ditulis." })));
+      () => live && setHist(h => ({ data: h.data, error: "Session data could not be loaded because of the signal. You can still write notes." })));
     return () => { live = false; };
   }, [v.date_from, v.date_to, allIds, badDates]);
 
   const toggle = id => body("target_ids", ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]);
   const move = (id, by) => { const i = ids.indexOf(id), j = i + by; if (i < 0 || j < 0 || j >= ids.length) return; const a = [...ids]; [a[i], a[j]] = [a[j], a[i]]; body("target_ids", a); };
 
-  const sections = [{ k: "cover", label: "Judul dan periode" }, { k: "intro", label: "Pembuka", filled: !!(v.body.intro || "").trim() },
+  const sections = [{ k: "cover", label: "Title and period" }, { k: "intro", label: "Opening", filled: !!(v.body.intro || "").trim() },
     ...included.map(t => ({ k: t.id, label: t.title, target: t, filled: !!(notes[t.id] || "").trim() })),
     ...excluded.map(t => ({ k: t.id, label: t.title, target: t, off: true })),
-    { k: "closing", label: "Penutup dan tanda tangan", filled: !!(v.body.closing || "").trim() }];
+    { k: "closing", label: "Closing and signature", filled: !!(v.body.closing || "").trim() }];
   const idx = Math.max(0, sections.findIndex(s => s.k === active));
   const sec = sections[idx];
   const t = sec.target;
@@ -126,11 +126,11 @@ function Editor({ d, draftKeyName, clientId }) {
       tids.length ? run(supabase.from("phase_lines").select("*").in("target_id", tids)) : [],
       fetch(logoUrl).then(r => r.arrayBuffer()),
       import("../lib/reportDocx.js"),
-    ]).catch(() => { throw new Error("File Word butuh sinyal untuk mengambil data sesi. Tulisan Anda aman di perangkat ini, coba lagi saat sinyal kembali."); });
+    ]).catch(() => { throw new Error("The Word file needs a signal to fetch session data. Your writing is safe on this device; try again when the signal is back."); });
     const lines = {};
     lineRows.forEach(l => (lines[l.target_id] ||= []).push(l));
     const blob = await buildReportBlob({ client, report: v, targets: chosen, history, lines, curricula, therapistNames: therapists, logo: new Uint8Array(logoBuf) });
-    downloadBlob(blob, `${(v.title || "Laporan").replace(/[^\w\-]+/g, "_")}.docx`);
+    downloadBlob(blob, `${(v.title || "Reports").replace(/[^\w\-]+/g, "_")}.docx`);
   });
   const publish = () => edit(p => (p.status === "published" ? { ...p, status: "draft", published_at: null } : { ...p, status: "published", published_at: new Date().toISOString() }));
 
@@ -140,73 +140,73 @@ function Editor({ d, draftKeyName, clientId }) {
   return (
     <div className="sess">
       <div className="sess-top">
-        <button className="btn sm" onClick={() => go(`/clients/${clientId}/reports`)}>Kembali ke klien</button>
-        <div className="grow"><b>{v.title || "Laporan tanpa judul"}</b>
+        <button className="btn sm" onClick={() => go(`/clients/${clientId}/reports`)}>Back to client</button>
+        <div className="grow"><b>{v.title || "Untitled report"}</b>
           <div className="sub" role="status">{client.full_name}, {v.status === "published" ? "Published" : "Draft"}, <span className={"sync " + sync}>{SYNC_TEXT[sync]}</span></div></div>
-        <button className="btn sm" disabled={busy} onClick={download}>{busy ? "Memproses" : "Download Word"}</button>
-        <button className="btn gold" onClick={publish}>{v.status === "published" ? "Kembalikan ke draft" : "Publish"}</button>
+        <button className="btn sm" disabled={busy} onClick={download}>{busy ? "Processing" : "Download Word"}</button>
+        <button className="btn gold" onClick={publish}>{v.status === "published" ? "Return to draft" : "Publish"}</button>
       </div>
       {error && <div className="err" style={{ margin: 12 }}>{error}</div>}
-      {d.recovered && <div className="info" style={{ margin: 12 }}>Tulisan yang belum sempat terkirim dipulihkan dari perangkat ini.</div>}
-      {d.offlineOpen && <div className="info" style={{ margin: 12 }}>Sedang tanpa sinyal. Anda tetap bisa menulis, dan laporan dikirim otomatis saat sinyal kembali.</div>}
-      {lf.current && !lf.current.stored && <div className="err" style={{ margin: 12 }}>Penyimpanan perangkat ini penuh atau diblokir, jadi tulisan hanya aman selama halaman ini terbuka dan ada sinyal.</div>}
+      {d.recovered && <div className="info" style={{ margin: 12 }}>Unsent writing was restored from this device.</div>}
+      {d.offlineOpen && <div className="info" style={{ margin: 12 }}>No signal right now. You can keep writing, and the report is sent automatically when the signal is back.</div>}
+      {lf.current && !lf.current.stored && <div className="err" style={{ margin: 12 }}>This device's storage is full or blocked, so your writing is only safe while this page stays open and there is a signal.</div>}
       <div className="sess-body">
-        <nav className="rail" aria-label="Bagian laporan">{sections.map((s, i) => (
+        <nav className="rail" aria-label="Report sections">{sections.map((s, i) => (
           <button key={s.k} className={"rail-item" + (i === idx ? " on" : "") + (s.off ? " out" : "")} onClick={() => setActive(s.k)}>
             <span className={"mark" + (s.filled ? " hit" : "")} />
-            <span><b>{s.label}</b><span className="res">{s.off ? "Tidak dimasukkan" : s.target ? (s.filled ? "Catatan terisi" : "Belum ada catatan") : s.k === "cover" ? `${fmtDate(v.date_from)} sampai ${fmtDate(v.date_to)}` : s.filled ? "Terisi" : "Kosong"}</span></span>
+            <span><b>{s.label}</b><span className="res">{s.off ? "Not included" : s.target ? (s.filled ? "Notes filled in" : "No notes yet") : s.k === "cover" ? `${fmtDate(v.date_from)} to ${fmtDate(v.date_to)}` : s.filled ? "Filled in" : "Empty"}</span></span>
           </button>))}</nav>
         <section className="focus report" key={sec.k}>
           {sec.k === "cover" && <>
-            <h1>Judul dan periode</h1>
-            <Field label="Judul laporan"><input value={v.title || ""} onChange={e => set("title", e.target.value)} /></Field>
+            <h1>Title and period</h1>
+            <Field label="Report title"><input value={v.title || ""} onChange={e => set("title", e.target.value)} /></Field>
             <div className="grid2">
-              <Field label="Periode mulai"><input type="date" value={v.date_from || ""} onChange={e => set("date_from", e.target.value)} /></Field>
-              <Field label="Periode akhir"><input type="date" value={v.date_to || ""} onChange={e => set("date_to", e.target.value)} /></Field>
+              <Field label="Period start"><input type="date" value={v.date_from || ""} onChange={e => set("date_from", e.target.value)} /></Field>
+              <Field label="Period end"><input type="date" value={v.date_to || ""} onChange={e => set("date_to", e.target.value)} /></Field>
             </div>
-            {badDates && <div className="err">Tanggal mulai harus sebelum tanggal akhir.</div>}
-            <div className="small muted">Laporan berisi {included.length} target, satu halaman per target dengan grafik data sesi pada periode ini. Pilih target dari daftar bagian untuk menulis catatan atau mengeluarkannya dari laporan.</div>
+            {badDates && <div className="err">The start date must be before the end date.</div>}
+            <div className="small muted">The report contains {included.length} targets, one page per target with a chart of session data for this period. Choose a target from the section list to write a note or leave it out of the report.</div>
           </>}
           {sec.k === "intro" && <>
-            <h1>Pembuka</h1>
-            <textarea className="input long" aria-label="Pembuka" value={v.body.intro || ""} onChange={e => body("intro", e.target.value)} />
+            <h1>Opening</h1>
+            <textarea className="input long" aria-label="Opening" value={v.body.intro || ""} onChange={e => body("intro", e.target.value)} />
           </>}
           {t && <>
             <div>
-              <div className="row small muted" style={{ gap: 6 }}><span className="cdot" style={{ background: cur[t.curriculum_id]?.color || "#C3CCD8" }} />{cur[t.curriculum_id]?.name || "Tanpa curriculum"}, {METHODS[t.method]}</div>
+              <div className="row small muted" style={{ gap: 6 }}><span className="cdot" style={{ background: cur[t.curriculum_id]?.color || "#C3CCD8" }} />{cur[t.curriculum_id]?.name || "No curriculum"}, {METHODS[t.method]}</div>
               <h1>{t.title}</h1>
-              <div className="row small muted" style={{ gap: 8 }}><StatusPill status={t.status} />Kriteria: {goalText(t)}</div>
+              <div className="row small muted" style={{ gap: 8 }}><StatusPill status={t.status} />Criteria: {goalText(t)}</div>
             </div>
             <div className="row">
-              <label className="switch"><input type="checkbox" checked={!sec.off} onChange={() => toggle(t.id)} />Masukkan ke laporan</label>
+              <label className="switch"><input type="checkbox" checked={!sec.off} onChange={() => toggle(t.id)} />Include in report</label>
               {!sec.off && <>
-                <button className="btn sm" disabled={ids.indexOf(t.id) === 0} onClick={() => move(t.id, -1)}>Naikkan urutan</button>
-                <button className="btn sm" disabled={ids.indexOf(t.id) === ids.length - 1} onClick={() => move(t.id, 1)}>Turunkan urutan</button>
+                <button className="btn sm" disabled={ids.indexOf(t.id) === 0} onClick={() => move(t.id, -1)}>Move up</button>
+                <button className="btn sm" disabled={ids.indexOf(t.id) === ids.length - 1} onClick={() => move(t.id, 1)}>Move down</button>
               </>}
             </div>
             {!sec.off && <>
               {hist.error && <div className="info">{hist.error}</div>}
               {entries.length > 0 && <>
                 <div className="chart" dangerouslySetInnerHTML={{ __html: chartSvg(targetChart(t, entries, [])) }} />
-                <div className="small muted">Dicatat pada {entries.length} sesi, kriteria tercapai pada {entries.filter(e => e.success).length} sesi. Sesi terakhir ({fmtDate(last.date)}): {metric(t, last.data).display}.</div>
+                <div className="small muted">Recorded in {entries.length} sessions, criteria met in {entries.filter(e => e.success).length} sessions. Last session ({fmtDate(last.date)}): {metric(t, last.data).display}.</div>
               </>}
-              {hist.data && !entries.length && <div className="small muted">Belum ada data sesi untuk target ini pada periode laporan.</div>}
-              <Field label="Catatan untuk orang tua">
+              {hist.data && !entries.length && <div className="small muted">No session data for this target in the report period.</div>}
+              <Field label="Notes for parents">
                 <textarea className="long" value={notes[t.id] || ""} onChange={e => body("notes", { ...notes, [t.id]: e.target.value })}
-                  placeholder="Perkembangan pada periode ini, contoh yang terlihat di sesi, dan saran latihan di rumah" /></Field>
+                  placeholder="Progress in this period, examples seen in sessions, and suggestions for practice at home" /></Field>
             </>}
           </>}
           {sec.k === "closing" && <>
-            <h1>Penutup dan tanda tangan</h1>
-            <textarea className="input long" aria-label="Penutup" value={v.body.closing || ""} onChange={e => body("closing", e.target.value)} />
+            <h1>Closing and signature</h1>
+            <textarea className="input long" aria-label="Closing" value={v.body.closing || ""} onChange={e => body("closing", e.target.value)} />
             <div className="grid2">
-              <Field label="Ditandatangani oleh"><input value={v.body.signer || ""} onChange={e => body("signer", e.target.value)} /></Field>
-              <Field label="Gelar atau jabatan"><input value={v.body.signer_title || ""} onChange={e => body("signer_title", e.target.value)} placeholder="mis. S.Psi., Psikolog" /></Field>
+              <Field label="Signed by"><input value={v.body.signer || ""} onChange={e => body("signer", e.target.value)} /></Field>
+              <Field label="Degree or position"><input value={v.body.signer_title || ""} onChange={e => body("signer_title", e.target.value)} placeholder="e.g. S.Psi., Psychologist" /></Field>
             </div>
           </>}
           <div className="focus-nav">
-            <button className="btn" disabled={idx === 0} onClick={() => setActive(sections[idx - 1].k)}>Sebelumnya</button>
-            <button className="btn primary" disabled={idx >= sections.length - 1} onClick={() => setActive(sections[idx + 1].k)}>Berikutnya</button>
+            <button className="btn" disabled={idx === 0} onClick={() => setActive(sections[idx - 1].k)}>Previous</button>
+            <button className="btn primary" disabled={idx >= sections.length - 1} onClick={() => setActive(sections[idx + 1].k)}>Next</button>
           </div>
         </section>
       </div>

@@ -23,31 +23,31 @@ function Assessments({ ctx, rows, reload }) {
   const link = (a, on) => act(async () => { await run(supabase.from("assessments").update({ client_id: on ? client.id : null }).eq("id", a.id)); await reload(); });
   return (
     <div className="card">
-      <div className="row spread"><h2>Asesmen terapi perilaku</h2>
+      <div className="row spread"><h2>Behavior therapy assessments</h2>
         <div className="row">
-          <button className="btn sm primary" onClick={() => go(`/assess/VBMAPP/${client.id}`)}>Buat VB-MAPP</button>
-          <button className="btn sm primary" onClick={() => go(`/assess/ABLLS/${client.id}`)}>Buat ABLLS-R</button>
-          <button className="btn sm" onClick={() => setLinking(true)}>Tautkan asesmen</button></div></div>
-      <p className="small muted" style={{ marginTop: 0 }}>Asesmen yang diisi di sini langsung masuk ke riwayat anak ini dan bisa dijadikan dasar prioritas program. Tautkan asesmen dipakai untuk hasil lama yang belum terhubung ke anak.</p>
+          <button className="btn sm primary" onClick={() => go(`/assess/VBMAPP/${client.id}`)}>New VB-MAPP</button>
+          <button className="btn sm primary" onClick={() => go(`/assess/ABLLS/${client.id}`)}>New ABLLS-R</button>
+          <button className="btn sm" onClick={() => setLinking(true)}>Link assessment</button></div></div>
+      <p className="small muted" style={{ marginTop: 0 }}>Assessments filled in here go straight into this child's history and can be the basis of the priority program. Link assessment is for older results not yet connected to a child.</p>
       {error && <div className="err">{error}</div>}
       {mine.length ? <table className="t">
-        <thead><tr><th>Asesmen</th><th>Tanggal</th><th>Asesor</th><th>Skor</th><th>Kesimpulan</th><th /></tr></thead>
+        <thead><tr><th>Assessment</th><th>Date</th><th>Assessor</th><th>Score</th><th>Conclusion</th><th /></tr></thead>
         <tbody>{mine.map(a => (
-          <tr key={a.id}><td><b>{BT_TYPES[a.type]}</b>{a.test_round ? <span className="small muted"> ke-{a.test_round}</span> : null}</td>
+          <tr key={a.id}><td><b>{BT_TYPES[a.type]}</b>{a.test_round ? <span className="small muted"> round {a.test_round}</span> : null}</td>
             <td>{a.assessment_date ? fmtDate(a.assessment_date) : "-"}</td><td>{a.asesor || "-"}</td>
             <td>{a.total_score ?? "-"}{a.max_score ? ` / ${a.max_score}` : ""}</td><td className="muted">{a.kesimpulan || "-"}</td>
             <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-              {a.report_docx_path && <a className="btn sm" href={fileUrl(a.report_docx_path)} target="_blank" rel="noreferrer">Laporan</a>}{" "}
+              {a.report_docx_path && <a className="btn sm" href={fileUrl(a.report_docx_path)} target="_blank" rel="noreferrer">Reports</a>}{" "}
               {a.file_path && <a className="btn sm" href={fileUrl(a.file_path)} target="_blank" rel="noreferrer">Excel</a>}{" "}
-              <button className="btn sm" onClick={() => link(a, false)}>Lepas</button></td></tr>))}</tbody>
-      </table> : <div className="muted">Belum ada asesmen yang ditautkan ke klien ini.</div>}
-      {linking && <Modal title="Tautkan asesmen ke klien ini" onClose={() => setLinking(false)}>
-        <input className="input" placeholder="Cari nama di aplikasi asesmen" value={q} onChange={e => setQ(e.target.value)} />
+              <button className="btn sm" onClick={() => link(a, false)}>Release</button></td></tr>))}</tbody>
+      </table> : <div className="muted">No assessments linked to this client yet.</div>}
+      {linking && <Modal title="Link an assessment to this client" onClose={() => setLinking(false)}>
+        <input className="input" placeholder="Search name in the assessment app" value={q} onChange={e => setQ(e.target.value)} />
         {free.filter(a => (a.client_name || "").toLowerCase().includes(q.toLowerCase())).length ? <div className="list">{free.filter(a => (a.client_name || "").toLowerCase().includes(q.toLowerCase())).map(a => (
           <div key={a.id} className="item">
-            <div className="grow"><b>{a.client_name || "Tanpa nama"}</b><div className="small muted">{BT_TYPES[a.type]}, {a.assessment_date ? fmtDate(a.assessment_date) : "tanpa tanggal"}{a.asesor ? `, ${a.asesor}` : ""}</div></div>
-            <button className="btn sm primary" onClick={() => link(a, true)}>Tautkan</button>
-          </div>))}</div> : <div className="muted">Tidak ada asesmen VB-MAPP atau ABLLS-R yang belum ditautkan.</div>}
+            <div className="grow"><b>{a.client_name || "No name"}</b><div className="small muted">{BT_TYPES[a.type]}, {a.assessment_date ? fmtDate(a.assessment_date) : "no date"}{a.asesor ? `, ${a.asesor}` : ""}</div></div>
+            <button className="btn sm primary" onClick={() => link(a, true)}>Link</button>
+          </div>))}</div> : <div className="muted">No unlinked VB-MAPP or ABLLS-R assessments.</div>}
       </Modal>}
     </div>
   );
@@ -73,7 +73,7 @@ function PriorityEditor({ ctx, program, items, assessments, onClose, onSaved }) 
   const pick = rows => { up({ ...f, items: [...f.items, ...rows.map(r => ({ curriculum_id: r.curriculum_id, databank_target_id: r.id, title: r.title,
     heading: [cur[r.curriculum_id], r.subcategory].filter(Boolean).join(": "), goal: personalize(name, r.simplified_description || r.title), note: "" }))] }); setBank(false); };
   const save = publish => act(async () => {
-    if (f.items.some(it => !it.goal.trim())) throw new Error("Setiap tujuan harus punya kalimat tujuan.");
+    if (f.items.some(it => !it.goal.trim())) throw new Error("Every goal needs a goal statement.");
     const head = { client_id: client.id, assessment_id: f.assessment_id || null, assessment_date: f.assessment_date || null, summary: f.summary, note: f.note,
       signer: f.signer, signer_title: f.signer_title, updated_at: new Date().toISOString(),
       ...(publish === undefined ? {} : publish ? { status: "published", published_at: new Date().toISOString() } : { status: "draft", published_at: null }) };
@@ -91,41 +91,41 @@ function PriorityEditor({ ctx, program, items, assessments, onClose, onSaved }) 
     onSaved();
   });
   return (
-    <Modal wide title={program?.id ? "Ubah prioritas program" : "Prioritas program baru"} onClose={onClose}>
+    <Modal wide title={program?.id ? "Edit priority program" : "New priority program"} onClose={onClose}>
       {error && <div className="err">{error}</div>}
       <div className="grid2">
-        <Field label="Berdasarkan asesmen"><select value={f.assessment_id} onChange={e => { const a = assessments.find(x => x.id === e.target.value); up({ ...f, assessment_id: e.target.value, assessment_date: a?.assessment_date || f.assessment_date }); }}>
-          <option value="">Tanpa asesmen tertaut</option>{assessments.map(a => <option key={a.id} value={a.id}>{BT_TYPES[a.type]}, {a.assessment_date ? fmtDate(a.assessment_date) : "tanpa tanggal"}</option>)}</select></Field>
-        <Field label="Tanggal asesmen"><input type="date" value={f.assessment_date || ""} onChange={e => set("assessment_date", e.target.value)} /></Field>
+        <Field label="Based on assessment"><select value={f.assessment_id} onChange={e => { const a = assessments.find(x => x.id === e.target.value); up({ ...f, assessment_id: e.target.value, assessment_date: a?.assessment_date || f.assessment_date }); }}>
+          <option value="">No linked assessment</option>{assessments.map(a => <option key={a.id} value={a.id}>{BT_TYPES[a.type]}, {a.assessment_date ? fmtDate(a.assessment_date) : "no date"}</option>)}</select></Field>
+        <Field label="Assessment date"><input type="date" value={f.assessment_date || ""} onChange={e => set("assessment_date", e.target.value)} /></Field>
       </div>
-      <Field label="Ringkasan hasil interview dan asesmen"><textarea className="long" style={{ minHeight: 180 }} value={f.summary} onChange={e => set("summary", e.target.value)} /></Field>
-      <Field label="Catatan umum untuk program (mis. semua RL dari 6 arrays)"><input value={f.note} onChange={e => set("note", e.target.value)} /></Field>
-      <div className="row spread" style={{ margin: "6px 0 8px" }}><h3 style={{ margin: 0 }}>Tujuan prioritas ({f.items.length})</h3>
-        <div className="row"><button type="button" className="btn sm" onClick={() => up({ ...f, items: [...f.items, { heading: "", title: "", goal: `${name} akan `, note: "" }] })}>Tulis tujuan sendiri</button>
-          <button type="button" className="btn sm primary" onClick={() => setBank(true)}>Ambil dari databank</button></div></div>
+      <Field label="Summary of interview and assessment results"><textarea className="long" style={{ minHeight: 180 }} value={f.summary} onChange={e => set("summary", e.target.value)} /></Field>
+      <Field label="General note for the program (e.g. all RL from 6 arrays)"><input value={f.note} onChange={e => set("note", e.target.value)} /></Field>
+      <div className="row spread" style={{ margin: "6px 0 8px" }}><h3 style={{ margin: 0 }}>Priority goals ({f.items.length})</h3>
+        <div className="row"><button type="button" className="btn sm" onClick={() => up({ ...f, items: [...f.items, { heading: "", title: "", goal: `${name} akan `, note: "" }] })}>Write your own goal</button>
+          <button type="button" className="btn sm primary" onClick={() => setBank(true)}>Add from databank</button></div></div>
       {f.items.map((it, i) => (
         <div key={it.id || `n${i}`} className="pitem">
           <div className="row">
-            <input className="input grow" style={{ margin: 0 }} aria-label={`Kategori tujuan ${i + 1}`} placeholder="Kategori, mis. Listener Responding: Receptive Label" value={it.heading || ""} onChange={e => setItem(i, "heading", e.target.value)} />
-            <button type="button" className="btn sm" disabled={i === 0} aria-label="Naikkan" onClick={() => move(i, -1)}>Naik</button>
-            <button type="button" className="btn sm" disabled={i === f.items.length - 1} aria-label="Turunkan" onClick={() => move(i, 1)}>Turun</button>
-            <button type="button" className="btn sm danger" onClick={() => up({ ...f, items: f.items.filter((_, j) => j !== i) })}>Hapus</button>
+            <input className="input grow" style={{ margin: 0 }} aria-label={`Goal category ${i + 1}`} placeholder="Category, e.g. Listener Responding: Receptive Label" value={it.heading || ""} onChange={e => setItem(i, "heading", e.target.value)} />
+            <button type="button" className="btn sm" disabled={i === 0} aria-label="Move up" onClick={() => move(i, -1)}>Up</button>
+            <button type="button" className="btn sm" disabled={i === f.items.length - 1} aria-label="Move down" onClick={() => move(i, 1)}>Down</button>
+            <button type="button" className="btn sm danger" onClick={() => up({ ...f, items: f.items.filter((_, j) => j !== i) })}>Delete</button>
           </div>
-          <textarea className="input" style={{ margin: "8px 0 0", minHeight: 62 }} aria-label={`Tujuan ${i + 1}`} value={it.goal} onChange={e => setItem(i, "goal", e.target.value)} />
-          <input className="input" style={{ margin: "8px 0 0" }} aria-label={`Catatan tujuan ${i + 1}`} placeholder="Catatan, mis. apabila belum mampu, turunkan ke VP-MTS matching shape" value={it.note || ""} onChange={e => setItem(i, "note", e.target.value)} />
+          <textarea className="input" style={{ margin: "8px 0 0", minHeight: 62 }} aria-label={`Goal ${i + 1}`} value={it.goal} onChange={e => setItem(i, "goal", e.target.value)} />
+          <input className="input" style={{ margin: "8px 0 0" }} aria-label={`Goal note ${i + 1}`} placeholder="Note, e.g. if not yet able, step down to VP-MTS matching shape" value={it.note || ""} onChange={e => setItem(i, "note", e.target.value)} />
         </div>))}
-      {!f.items.length && <div className="muted" style={{ marginBottom: 12 }}>Belum ada tujuan. Ambil dari databank, lalu sesuaikan kalimatnya untuk anak ini.</div>}
+      {!f.items.length && <div className="muted" style={{ marginBottom: 12 }}>No goals yet. Take them from the databank, then adjust the wording for this child.</div>}
       <div className="grid2" style={{ marginTop: 10 }}>
-        <Field label="Ditandatangani oleh"><input value={f.signer} onChange={e => set("signer", e.target.value)} /></Field>
-        <Field label="Gelar dan nomor sertifikasi"><input value={f.signer_title} onChange={e => set("signer_title", e.target.value)} placeholder="mis. S.Psi., TPT, Certification Number ..." /></Field>
+        <Field label="Signed by"><input value={f.signer} onChange={e => set("signer", e.target.value)} /></Field>
+        <Field label="Degree and certification number"><input value={f.signer_title} onChange={e => set("signer_title", e.target.value)} placeholder="e.g. S.Psi., TPT, Certification Number ..." /></Field>
       </div>
       <div className="row">
-        <button className="btn" disabled={busy} onClick={() => save()}>Simpan</button>
+        <button className="btn" disabled={busy} onClick={() => save()}>Save</button>
         {program?.status === "published"
-          ? <button className="btn" disabled={busy} onClick={() => save(false)}>Simpan dan kembalikan ke draft</button>
-          : <button className="btn primary" disabled={busy || !f.items.length} onClick={() => save(true)}>Simpan dan terbitkan untuk terapis</button>}
+          ? <button className="btn" disabled={busy} onClick={() => save(false)}>Save and return to draft</button>
+          : <button className="btn primary" disabled={busy || !f.items.length} onClick={() => save(true)}>Save and publish for therapists</button>}
       </div>
-      {bank && <FromDatabank ctx={ctx} title="Pilih tujuan dari databank" action="Masukkan" onPick={pick} onClose={() => setBank(false)} />}
+      {bank && <FromDatabank ctx={ctx} title="Choose goals from the databank" action="Add" onPick={pick} onClose={() => setBank(false)} />}
     </Modal>
   );
 }
@@ -147,34 +147,34 @@ function Priority({ ctx, assessments }) {
     const [logoBuf, { buildPriorityBlob }] = await Promise.all([fetch(logoUrl).then(r => r.arrayBuffer()), import("../lib/reportDocx.js")]);
     downloadBlob(await buildPriorityBlob({ client, program: p, items, logo: new Uint8Array(logoBuf) }), `Prioritas_Program_ABA_${client.full_name.replace(/[^\w\-]+/g, "_")}.docx`);
   });
-  const remove = p => { if (window.confirm("Hapus prioritas program ini? Target yang sudah dibuat darinya tidak ikut terhapus.")) act(async () => { await run(supabase.from("priority_programs").delete().eq("id", p.id)); await state.reload(); await ctx.reload(); }); };
+  const remove = p => { if (window.confirm("Delete this priority program? Targets already created from it are not deleted.")) act(async () => { await run(supabase.from("priority_programs").delete().eq("id", p.id)); await state.reload(); await ctx.reload(); }); };
   return (
     <div className="card">
-      <div className="row spread"><h2>Prioritas program</h2>{spv && <button className="btn primary sm" onClick={() => setEdit({})}>Buat prioritas program</button>}</div>
-      <p className="small muted" style={{ marginTop: 0 }}>Disusun supervisor setelah asesmen, dari tujuan di databank. Terapis membuat target dari sini di tab Program.</p>
+      <div className="row spread"><h2>Priority program</h2>{spv && <button className="btn primary sm" onClick={() => setEdit({})}>Create priority program</button>}</div>
+      <p className="small muted" style={{ marginTop: 0 }}>Written by the supervisor after assessment, from goals in the databank. Its goals appear on the Program tab for the therapist.</p>
       {error && <div className="err">{error}</div>}
       <Loader state={state}>{({ programs, items }) => programs.length ? programs.map(p => {
         const mine = items.filter(it => it.program_id === p.id);
-        const heads = [...new Set(mine.map(it => it.heading || "Lainnya"))];
+        const heads = [...new Set(mine.map(it => it.heading || "Other"))];
         return (
           <div key={p.id} className="pprog">
             <div className="row spread">
-              <div><b>Asesmen {p.assessment_date ? fmtDate(p.assessment_date) : "tanpa tanggal"}</b> {p.status === "published" ? <Pill color="#3F7613" bg="#EDF7DF">Diterbitkan</Pill> : <Pill color="#55657A" bg="#EAEFF5">Draft</Pill>}
-                <div className="small muted">{mine.length} tujuan, {mine.filter(it => made.has(it.id)).length} sudah jadi target. {p.signer}</div></div>
+              <div><b>Assessment {p.assessment_date ? fmtDate(p.assessment_date) : "no date"}</b> {p.status === "published" ? <Pill color="#3F7613" bg="#EDF7DF">Published</Pill> : <Pill color="#55657A" bg="#EAEFF5">Draft</Pill>}
+                <div className="small muted">{mine.length} goals, {mine.filter(it => made.has(it.id)).length} already in the program. {p.signer}</div></div>
               <div className="row">
                 <button className="btn sm" disabled={busy} onClick={() => download(p, mine)}>Download Word</button>
-                {p.status === "published" && <button className="btn sm" onClick={() => go(`/clients/${client.id}/program`)}>Buka program</button>}
-                {spv && <><button className="btn sm" onClick={() => setEdit(p)}>Ubah</button><button className="btn sm danger" onClick={() => remove(p)}>Hapus</button></>}
+                {p.status === "published" && <button className="btn sm" onClick={() => go(`/clients/${client.id}/program`)}>Open program</button>}
+                {spv && <><button className="btn sm" onClick={() => setEdit(p)}>Edit</button><button className="btn sm danger" onClick={() => remove(p)}>Delete</button></>}
               </div>
             </div>
             {p.note && <div className="small muted" style={{ marginTop: 6 }}>{p.note}</div>}
             {heads.map(h => (
               <div key={h}><div className="bank-h"><span>{h}</span></div>
-                <ol className="goals">{mine.filter(it => (it.heading || "Lainnya") === h).map(it => (
-                  <li key={it.id}>{it.goal}{it.note && <span className="muted"> *{it.note}</span>}{made.has(it.id) && <> <Pill color="#1B5E97" bg="#E6F1FA">Sudah jadi target</Pill></>}</li>))}</ol>
+                <ol className="goals">{mine.filter(it => (it.heading || "Other") === h).map(it => (
+                  <li key={it.id}>{it.goal}{it.note && <span className="muted"> *{it.note}</span>}{made.has(it.id) && <> <Pill color="#1B5E97" bg="#E6F1FA">Already a target</Pill></>}</li>))}</ol>
               </div>))}
           </div>);
-      }) : <div className="muted">{spv ? "Belum ada prioritas program untuk klien ini." : "Supervisor belum menyusun prioritas program untuk klien ini."}</div>}</Loader>
+      }) : <div className="muted">{spv ? "No priority program for this client yet." : "The supervisor has not written a priority program for this client yet."}</div>}</Loader>
       {edit && <PriorityEditor ctx={ctx} program={edit.id ? edit : null} items={edit.id ? state.data.items.filter(it => it.program_id === edit.id) : []} assessments={assessments}
         onClose={() => setEdit(null)} onSaved={() => { setEdit(null); state.reload(); }} />}
     </div>
@@ -186,7 +186,7 @@ export default function ClientAssessment({ ctx }) {
     .in("type", Object.keys(BT_TYPES)).order("created_at", { ascending: false })), [ctx.client.id]);
   return (
     <Loader state={state}>{rows => (<>
-      {ctx.client.status === "pending" && <div className="info">Anak ini masih dalam proses asesmen. Setelah prioritas program terbit, pilih Mulai terapi di halaman Asesmen.</div>}
+      {ctx.client.status === "pending" && <div className="info">This child is still being assessed. Once the priority program is published, choose Start therapy on the Assessment page.</div>}
       <Documents ctx={ctx} />
       <Assessments ctx={ctx} rows={rows} reload={state.reload} />
       <Priority ctx={ctx} assessments={rows.filter(a => a.client_id === ctx.client.id)} />

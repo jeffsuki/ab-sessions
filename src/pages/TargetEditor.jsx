@@ -28,8 +28,8 @@ export default function TargetEditor({ mode, initial, clientId, curricula, promp
     e.preventDefault();
     act(async () => {
       if (f.method === "prompting") {
-        if (!f.prompt_codes.length) throw new Error("Pilih minimal satu prompt.");
-        if (!selected.has(f.config.goal_code)) throw new Error("Prompt tujuan harus salah satu dari prompt yang dipilih.");
+        if (!f.prompt_codes.length) throw new Error("Choose at least one prompt.");
+        if (!selected.has(f.config.goal_code)) throw new Error("The goal prompt must be one of the selected prompts.");
       }
       const common = { title: f.title.trim(), curriculum_id: f.curriculum_id || null, method: f.method,
         clinical_description: f.clinical_description || null, simplified_description: f.simplified_description || null,
@@ -48,7 +48,7 @@ export default function TargetEditor({ mode, initial, clientId, curricula, promp
       } else {
         row = { ...row, client_id: clientId, ...statusPatch("pending", f.status, todayStr()) };
         const items = f.group ? [...new Set((f.items || "").split("\n").map(x => x.trim()).filter(Boolean))] : [];
-        if (f.group && !items.length) throw new Error("Tulis minimal satu item untuk grup ini, satu per baris.");
+        if (f.group && !items.length) throw new Error("Write at least one item for this group, one per line.");
         const made = await run(supabase.from("targets").insert(f.group ? { ...row, kind: "group", next_target_id: null } : row).select().single());
         if (f.group) await run(supabase.from("targets").insert(items.map(title => ({ ...row, title, group_id: made.id, next_target_id: null }))));
         onSaved(made);
@@ -57,30 +57,30 @@ export default function TargetEditor({ mode, initial, clientId, curricula, promp
   };
 
   const Direction = () => (
-    <Field label="Arah tujuan"><select value={f.config.direction} onChange={e => cfg("direction", e.target.value)}>
-      <option value="increase">Meningkat (minimal)</option><option value="decrease">Menurun (paling banyak)</option></select></Field>
+    <Field label="Goal direction"><select value={f.config.direction} onChange={e => cfg("direction", e.target.value)}>
+      <option value="increase">Increase (at least)</option><option value="decrease">Decrease (at most)</option></select></Field>
   );
 
   return (
-    <Modal wide title={(initial?.id ? "Ubah " : "Baru: ") + (mode === "template" ? "target databank" : "target")} onClose={onClose}>
+    <Modal wide title={(initial?.id ? "Edit " : "New: ") + (mode === "template" ? "target databank" : "target")} onClose={onClose}>
       <form onSubmit={save}>
         {error && <div className="err">{error}</div>}
-        <Field label="Judul"><input required value={f.title} onChange={e => set("title", e.target.value)} /></Field>
+        <Field label="Title"><input required value={f.title} onChange={e => set("title", e.target.value)} /></Field>
         <div className="grid3">
           <Field label="Data collection method"><select value={f.method} onChange={e => changeMethod(e.target.value)} disabled={!!initial?.id && mode === "client"}>
             {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
           <Field label="Curriculum"><select value={f.curriculum_id} onChange={e => set("curriculum_id", e.target.value)}>
             <option value="">—</option>{curricula.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
-          {mode === "template" && <Field label="Subkategori"><input value={f.subcategory || ""} onChange={e => set("subcategory", e.target.value)} placeholder="mis. Requesting items" /></Field>}
+          {mode === "template" && <Field label="Subcategory"><input value={f.subcategory || ""} onChange={e => set("subcategory", e.target.value)} placeholder="e.g. Requesting items" /></Field>}
           {mode === "client" && <Field label="Status"><select value={f.status} onChange={e => set("status", e.target.value)}>
             {Object.entries(STATUSES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></Field>}
         </div>
         {mode === "client" && !initial?.id && <>
-          <label className="switch" style={{ marginBottom: 10 }}><input type="checkbox" checked={!!f.group} onChange={e => set("group", e.target.checked)} />Grup target: beberapa item dengan cara pencatatan yang sama, dicatat dan dikuasai satu per satu</label>
-          {f.group && <Field label="Item dalam grup, satu per baris"><textarea className="long" style={{ minHeight: 140 }} value={f.items || ""} onChange={e => set("items", e.target.value)} placeholder={"tidur\nberdiri\nduduk"} /></Field>}
+          <label className="switch" style={{ marginBottom: 10 }}><input type="checkbox" checked={!!f.group} onChange={e => set("group", e.target.checked)} />Grouped target: several items recorded the same way, recorded and mastered one by one</label>
+          {f.group && <Field label="Items in the group, one per line"><textarea className="long" style={{ minHeight: 140 }} value={f.items || ""} onChange={e => set("items", e.target.value)} placeholder={"sleep\nstand\nsit"} /></Field>}
         </>}
-        <Field label="Clinical description (untuk terapis & supervisor)"><textarea value={f.clinical_description || ""} onChange={e => set("clinical_description", e.target.value)} /></Field>
-        <Field label="Simplified description (untuk orang tua, dipakai di laporan)"><textarea value={f.simplified_description || ""} onChange={e => set("simplified_description", e.target.value)} /></Field>
+        <Field label="Clinical description (for therapists & supervisors)"><textarea value={f.clinical_description || ""} onChange={e => set("clinical_description", e.target.value)} /></Field>
+        <Field label="Simplified description (for parents, used in reports)"><textarea value={f.simplified_description || ""} onChange={e => set("simplified_description", e.target.value)} /></Field>
 
         <h3 style={{ marginTop: 6 }}>Goal &amp; success metric</h3>
         {f.method === "prompting" && (<>
@@ -89,34 +89,34 @@ export default function TargetEditor({ mode, initial, clientId, curricula, promp
               <span className="pill" style={{ background: p.color, color: "#fff" }}>{p.code}</span>{p.name}</label>
           ))}</div>
           <div className="grid2">
-            <Field label="Prompt tujuan"><select value={f.config.goal_code} onChange={e => cfg("goal_code", e.target.value)}>
-              {!selected.has(f.config.goal_code) && <option value={f.config.goal_code}>{f.config.goal_code} (tidak dipilih)</option>}
+            <Field label="Goal prompt"><select value={f.config.goal_code} onChange={e => cfg("goal_code", e.target.value)}>
+              {!selected.has(f.config.goal_code) && <option value={f.config.goal_code}>{f.config.goal_code} (not selected)</option>}
               {f.prompt_codes.map(p => <option key={p.code} value={p.code}>{p.code} — {p.name}</option>)}</select></Field>
-            <Field label="Minimal berhasil per sesi"><input type="number" min="1" required value={f.config.min_count} onChange={e => cfg("min_count", num(e.target.value))} /></Field>
+            <Field label="Minimum successes per session"><input type="number" min="1" required value={f.config.min_count} onChange={e => cfg("min_count", num(e.target.value))} /></Field>
           </div>
         </>)}
         {(f.method === "trial" || f.method === "percentage") && <div className="grid2">
-          <Field label="Goal (% benar)"><input type="number" min="1" max="100" required value={f.config.goal_pct} onChange={e => cfg("goal_pct", num(e.target.value))} /></Field>
-          <Field label="Minimal jumlah percobaan"><input type="number" min="1" required value={f.config.min_trials} onChange={e => cfg("min_trials", num(e.target.value))} /></Field>
+          <Field label="Goal (% correct)"><input type="number" min="1" max="100" required value={f.config.goal_pct} onChange={e => cfg("goal_pct", num(e.target.value))} /></Field>
+          <Field label="Minimum number of trials"><input type="number" min="1" required value={f.config.min_trials} onChange={e => cfg("min_trials", num(e.target.value))} /></Field>
         </div>}
         {f.method === "frequency" && <div className="grid2"><Direction />
-          <Field label="Goal (jumlah per sesi)"><input type="number" min="0" required value={f.config.goal_count} onChange={e => cfg("goal_count", num(e.target.value))} /></Field></div>}
+          <Field label="Goal (count per session)"><input type="number" min="0" required value={f.config.goal_count} onChange={e => cfg("goal_count", num(e.target.value))} /></Field></div>}
         {(f.method === "duration" || f.method === "latency") && <div className="grid2"><Direction />
-          <Field label={f.method === "duration" ? "Goal (total detik per sesi)" : "Goal (rata-rata detik)"}><input type="number" min="0" required value={f.config.goal_seconds} onChange={e => cfg("goal_seconds", num(e.target.value))} /></Field></div>}
+          <Field label={f.method === "duration" ? "Goal (total seconds per session)" : "Goal (average seconds)"}><input type="number" min="0" required value={f.config.goal_seconds} onChange={e => cfg("goal_seconds", num(e.target.value))} /></Field></div>}
         {f.method === "interval" && <div className="grid2"><Direction />
-          <Field label="Goal (% interval)"><input type="number" min="0" max="100" required value={f.config.goal_pct} onChange={e => cfg("goal_pct", num(e.target.value))} /></Field>
-          <Field label="Jumlah interval"><input type="number" min="1" max="60" required value={f.config.interval_count} onChange={e => cfg("interval_count", num(e.target.value))} /></Field>
-          <Field label="Durasi tiap interval (detik)"><input type="number" min="1" required value={f.config.interval_seconds} onChange={e => cfg("interval_seconds", num(e.target.value))} /></Field></div>}
-        {f.method === "probe" && <p className="muted small">Cold probe: satu percobaan pertama per sesi, dicatat Ya atau Tidak.</p>}
+          <Field label="Goal (% of intervals)"><input type="number" min="0" max="100" required value={f.config.goal_pct} onChange={e => cfg("goal_pct", num(e.target.value))} /></Field>
+          <Field label="Number of intervals"><input type="number" min="1" max="60" required value={f.config.interval_count} onChange={e => cfg("interval_count", num(e.target.value))} /></Field>
+          <Field label="Length of each interval (seconds)"><input type="number" min="1" required value={f.config.interval_seconds} onChange={e => cfg("interval_seconds", num(e.target.value))} /></Field></div>}
+        {f.method === "probe" && <p className="muted small">Cold probe: one first trial per session, recorded Yes or No.</p>}
 
         {mode === "client" && (<>
-          <h3 style={{ marginTop: 6 }}>Rekomendasi mastery</h3>
+          <h3 style={{ marginTop: 6 }}>Mastery recommendations</h3>
           <div className="grid2">
-            <Field label="Aturan"><select value={f.rec_rule} onChange={e => set("rec_rule", e.target.value)}>
-              <option value="consecutive">Berhasil berturut-turut</option><option value="total">Total sesi berhasil</option><option value="off">Tanpa rekomendasi</option></select></Field>
-            <Field label="Jumlah sesi"><input type="number" min="1" value={f.rec_count} disabled={f.rec_rule === "off"} onChange={e => set("rec_count", num(e.target.value))} /></Field>
+            <Field label="Rule"><select value={f.rec_rule} onChange={e => set("rec_rule", e.target.value)}>
+              <option value="consecutive">Consecutive successes</option><option value="total">Total successful sessions</option><option value="off">No recommendation</option></select></Field>
+            <Field label="Number of sessions"><input type="number" min="1" value={f.rec_count} disabled={f.rec_rule === "off"} onChange={e => set("rec_count", num(e.target.value))} /></Field>
           </div>
-          <Field label="Target berikutnya setelah mastered (progression)"><select value={f.next_target_id} onChange={e => set("next_target_id", e.target.value)}>
+          <Field label="Next target after mastered (progression)"><select value={f.next_target_id} onChange={e => set("next_target_id", e.target.value)}>
             <option value="">—</option>{siblings.filter(s => s.id !== initial?.id).map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select></Field>
           <h3 style={{ marginTop: 6 }}>Binder</h3>
           <div className="grid2">
@@ -124,11 +124,11 @@ export default function TargetEditor({ mode, initial, clientId, curricula, promp
               <option value="">—</option>{PROMPT_HIERARCHIES.map(h => <option key={h}>{h}</option>)}</select></Field>
             <Field label="Expected target completion"><input type="month" value={(f.expected_month || "").slice(0, 7)} onChange={e => set("expected_month", e.target.value ? `${e.target.value}-01` : "")} /></Field>
           </div>
-          <Field label="Catatan binder (alasan bila mastery melewati perkiraan)"><input value={f.binder_note || ""} onChange={e => set("binder_note", e.target.value)} /></Field>
-          <p className="small muted" style={{ marginTop: 0 }}>Setelah mastered, target masuk jadwal maintenance binder secara otomatis: 3 probe harus 100%, lalu 2x seminggu, 1x seminggu, 1x per 2 minggu, dan 1x sebulan tiga kali.</p>
-          <label className="switch" style={{ marginBottom: 14 }}><input type="checkbox" checked={f.track_behaviors} onChange={e => set("track_behaviors", e.target.checked)} />Catat problem behavior pada kartu target ini</label>
+          <Field label="Binder note (reason if mastery passes the expected date)"><input value={f.binder_note || ""} onChange={e => set("binder_note", e.target.value)} /></Field>
+          <p className="small muted" style={{ marginTop: 0 }}>After mastery the target enters the maintenance schedule automatically: 3 probes must be 100%, then twice a week, once a week, once every 2 weeks, and once a month three times.</p>
+          <label className="switch" style={{ marginBottom: 14 }}><input type="checkbox" checked={f.track_behaviors} onChange={e => set("track_behaviors", e.target.checked)} />Record problem behavior on this target card</label>
         </>)}
-        <button className="btn primary" disabled={busy}>{busy ? "Menyimpan…" : "Simpan"}</button>
+        <button className="btn primary" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
       </form>
     </Modal>
   );

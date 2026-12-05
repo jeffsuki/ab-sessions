@@ -26,7 +26,7 @@ export const STATUS_ORDER = ["in_acquisition", "pending", "paused", "mastered", 
 export const CLIENT_STATUSES = { active: "Active", at_risk: "At risk of discharge", pending: "Pending", assessment_only: "Assessment only", discharged: "Discharged" };
 // Left navigation of the client list, in the order the centre works through them.
 export const CLIENT_SECTIONS = { active: "Active clients", at_risk: "At risk of discharge", pending: "Pending", assessment_only: "Assessment only", discharged: "Discharged clients" };
-export const CLIENT_STATUS_LEGACY = { on_hold: "Ditunda" };
+export const CLIENT_STATUS_LEGACY = { on_hold: "On hold" };
 export const clientStatusLabel = s => CLIENT_STATUSES[s] || CLIENT_STATUS_LEGACY[s] || s;
 export const CLIENT_STATUS_COLORS = { active: ["#3F7613", "#EDF7DF"], pending: ["#4A5A6E", "#E9EEF4"], at_risk: ["#B4530A", "#FDEBD8"], discharged: ["#B4234B", "#FCE4EC"], assessment_only: ["#1B6DB2", "#E3EEF9"], on_hold: ["#4A5A6E", "#E9EEF4"] };
 
@@ -74,14 +74,14 @@ export function metric(target, data) {
   const d = data || {};
   if (d.mode === "maintenance") {
     const p = (d.probes || []).filter(v => v === true || v === false), yes = p.filter(Boolean).length;
-    return { hasData: p.length > 0, value: p.length ? round1((yes / MAINT_PROBES) * 100) : 0, display: `${yes} dari ${MAINT_PROBES} probe benar`, success: p.length >= MAINT_PROBES && yes === p.length };
+    return { hasData: p.length > 0, value: p.length ? round1((yes / MAINT_PROBES) * 100) : 0, display: `${yes} of ${MAINT_PROBES} probes correct`, success: p.length >= MAINT_PROBES && yes === p.length };
   }
   switch (target.method) {
     case "prompting": {
       const counts = d.counts || {};
       const total = sum(Object.values(counts));
       const value = Number(counts[c.goal_code]) || 0;
-      return { hasData: total > 0, value, display: `${value}× ${c.goal_code} (dari ${total})`, success: value >= Number(c.min_count) };
+      return { hasData: total > 0, value, display: `${value}× ${c.goal_code} (of ${total})`, success: value >= Number(c.min_count) };
     }
     case "trial":
     case "percentage": {
@@ -102,7 +102,7 @@ export function metric(target, data) {
     case "latency": {
       const l = d.latencies || [];
       const value = l.length ? round1(sum(l) / l.length) : 0;
-      return { hasData: l.length > 0, value, display: `rata-rata ${fmtSeconds(value)} (${l.length} percobaan)`, success: meets(value, Number(c.goal_seconds), c.direction) };
+      return { hasData: l.length > 0, value, display: `average ${fmtSeconds(value)} (${l.length} trials)`, success: meets(value, Number(c.goal_seconds), c.direction) };
     }
     case "interval": {
       const scored = (d.intervals || []).filter(v => v !== null && v !== undefined);
@@ -112,7 +112,7 @@ export function metric(target, data) {
     }
     case "probe": {
       const yes = d.result === "yes";
-      return { hasData: d.result === "yes" || d.result === "no", value: yes ? 1 : 0, display: yes ? "Ya" : "Tidak", success: yes };
+      return { hasData: d.result === "yes" || d.result === "no", value: yes ? 1 : 0, display: yes ? "Yes" : "No", success: yes };
     }
     default:
       return { hasData: false, value: 0, display: "-", success: false };
@@ -121,16 +121,16 @@ export function metric(target, data) {
 
 function goalTextRaw(target) {
   const c = { ...defaultConfig(target.method), ...(target.config || {}) };
-  const dir = c.direction === "decrease" ? "paling banyak" : "minimal";
+  const dir = c.direction === "decrease" ? "at most" : "at least";
   switch (target.method) {
-    case "prompting": return `Minimal ${c.min_count}× prompt ${c.goal_code} per sesi`;
+    case "prompting": return `At least ${c.min_count}× prompt ${c.goal_code} per session`;
     case "trial":
-    case "percentage": return `Minimal ${c.goal_pct}% benar, dari minimal ${c.min_trials} percobaan`;
-    case "frequency": return `${dir} ${c.goal_count}× per sesi`;
-    case "duration": return `Total ${dir} ${fmtSeconds(c.goal_seconds)} per sesi`;
-    case "latency": return `Rata-rata ${dir} ${fmtSeconds(c.goal_seconds)}`;
-    case "interval": return `${dir} ${c.goal_pct}% interval (${c.interval_count} × ${c.interval_seconds} dtk)`;
-    case "probe": return "Respon benar pada percobaan pertama";
+    case "percentage": return `At least ${c.goal_pct}% correct, from at least ${c.min_trials} trials`;
+    case "frequency": return `${dir} ${c.goal_count}× per session`;
+    case "duration": return `Total ${dir} ${fmtSeconds(c.goal_seconds)} per session`;
+    case "latency": return `Average ${dir} ${fmtSeconds(c.goal_seconds)}`;
+    case "interval": return `${dir} ${c.goal_pct}% of intervals (${c.interval_count} × ${c.interval_seconds} sec)`;
+    case "probe": return "Correct response on the first trial";
     default: return "-";
   }
 }
@@ -141,7 +141,7 @@ export function goalText(target) {
 }
 
 export function unitLabel(method) {
-  return { prompting: "Jumlah", trial: "% benar", percentage: "% benar", frequency: "Frekuensi", duration: "Detik", latency: "Detik", interval: "% interval", probe: "Ya = 1" }[method] || "";
+  return { prompting: "Count", trial: "% correct", percentage: "% correct", frequency: "Frequency", duration: "Seconds", latency: "Seconds", interval: "% interval", probe: "Ya = 1" }[method] || "";
 }
 
 // history: recorded entries for one target, oldest first, each { success, date }.
@@ -163,9 +163,9 @@ export function recommendationFor(target, history, entrySuccess) {
 }
 
 export const REC_KINDS = {
-  mastered: { from: "in_acquisition", to: "mastered", label: "Mastery tercapai" },
-  maintenance_failed: { from: "mastered", to: "in_acquisition", label: "Maintenance gagal" },
-  next_target: { from: "pending", to: "in_acquisition", label: "Target berikutnya" },
+  mastered: { from: "in_acquisition", to: "mastered", label: "Mastery reached" },
+  maintenance_failed: { from: "mastered", to: "in_acquisition", label: "Maintenance failed" },
+  next_target: { from: "pending", to: "in_acquisition", label: "Next target" },
 };
 
 export function addDays(dateStr, days) {
@@ -208,13 +208,13 @@ export function ageText(dob, today = todayStr()) {
   let months = (y2 - y1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0);
   if (months < 0) return "";
   const y = Math.floor(months / 12), m = months % 12;
-  return y ? `${y} th ${m} bln` : `${m} bln`;
+  return y ? `${y}y ${m}mo` : `${m} mo`;
 }
 
 export function fmtDate(s) {
   if (!s) return "-";
   const d = new Date(s.length <= 10 ? s + "T00:00:00" : s);
-  return isNaN(d) ? s : d.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
+  return isNaN(d) ? s : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 }
 
 // Cumulative count of mastered targets per month: [{ x: 'YYYY-MM', y }]
@@ -252,18 +252,18 @@ export const isItem = t => t.kind !== "group";
 // A miss re-opens the target.
 export const MAINT_PROBES = 3;
 export const MAINT_STEPS = [
-  { label: "2x seminggu", days: 3 }, { label: "1x seminggu", days: 7 }, { label: "1x per 2 minggu", days: 14 },
-  { label: "1x sebulan (1/3)", days: 30 }, { label: "1x sebulan (2/3)", days: 30 }, { label: "1x sebulan (3/3)", days: 30 },
+  { label: "Twice a week", days: 3 }, { label: "Once a week", days: 7 }, { label: "Every 2 weeks", days: 14 },
+  { label: "Monthly (1/3)", days: 30 }, { label: "Monthly (2/3)", days: 30 }, { label: "Monthly (3/3)", days: 30 },
 ];
 export const startMaintenance = today => ({ enabled: true, step: 0, next_due: addDays(today, MAINT_STEPS[0].days) });
-export const maintenanceLabel = m => (!m?.enabled ? "Tidak aktif" : m.done ? "Maintained" : MAINT_STEPS[m.step ?? 0]?.label || MAINT_STEPS[0].label);
+export const maintenanceLabel = m => (!m?.enabled ? "Inactive" : m.done ? "Maintained" : MAINT_STEPS[m.step ?? 0]?.label || MAINT_STEPS[0].label);
 // Result of one maintenance check: { maintenance, maintained, reopen, next }.
 export function advanceMaintenance(m, pass, today) {
   const step = m?.step ?? 0;
   if (!pass) return { maintenance: { ...m, enabled: true, step, last_result: "fail", last_date: today }, maintained: false, reopen: true, next: "Re-open target" };
   if (step >= MAINT_STEPS.length - 1) return { maintenance: { enabled: true, step, done: true, next_due: null, last_result: "pass", last_date: today }, maintained: true, reopen: false, next: "Maintained" };
   const to = step + 1;
-  return { maintenance: { enabled: true, step: to, next_due: addDays(today, MAINT_STEPS[to].days), last_result: "pass", last_date: today }, maintained: false, reopen: false, next: `Pindah ke ${MAINT_STEPS[to].label}` };
+  return { maintenance: { enabled: true, step: to, next_due: addDays(today, MAINT_STEPS[to].days), last_result: "pass", last_date: today }, maintained: false, reopen: false, next: `Move to ${MAINT_STEPS[to].label}` };
 }
 
 // Probe (binder Part 5): an item is known only if all three trials are Yes.
@@ -274,7 +274,7 @@ export function probeStatus(items) {
   if (!items?.length || !items.every(probeItemDone)) return items?.some(it => (it.trials || []).some(v => v === false)) ? "probe_in" : "open";
   return items.every(probeItemPass) ? "probe_out" : "probe_in";
 }
-export const PROBE_STATUS = { open: { label: "Belum selesai", color: "#55657A", bg: "#EAEFF5" }, probe_in: { label: "PROBE-IN", color: "#A2540A", bg: "#FDEBD8" }, probe_out: { label: "PROBE-OUT", color: "#3F7613", bg: "#EDF7DF" } };
+export const PROBE_STATUS = { open: { label: "Not finished", color: "#55657A", bg: "#EAEFF5" }, probe_in: { label: "PROBE-IN", color: "#A2540A", bg: "#FDEBD8" }, probe_out: { label: "PROBE-OUT", color: "#3F7613", bg: "#EDF7DF" } };
 
 // Quarters (binder Part 1 is made per quarter).
 export const quarterOf = d => ({ year: Number(d.slice(0, 4)), q: Math.floor((Number(d.slice(5, 7)) - 1) / 3) + 1 });
@@ -290,7 +290,7 @@ export function inQuarter(t, { from, to }) {
   if (!start) return !end || end >= from;          // not started yet: still on the plan
   return start <= to && (!end || end >= from);
 }
-export const monthName = d => (d ? new Date(d + "T00:00:00").toLocaleDateString("id-ID", { month: "long", year: "numeric" }) : "");
+export const monthName = d => (d ? new Date(d + "T00:00:00").toLocaleDateString("en-GB", { month: "long", year: "numeric" }) : "");
 export const PROMPT_HIERARCHIES = ["Most to least", "Least to most", "Time delay", "Errorless", "Graduated guidance"];
 
 // "Menunjuk benda ..." -> "Jojo akan menunjuk benda ..."

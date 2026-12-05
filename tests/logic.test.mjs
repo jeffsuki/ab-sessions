@@ -105,8 +105,8 @@ t("status change stamps the right dates", () => {
 });
 
 t("age, cumulative graph, goal text", () => {
-  assert.equal(ageText("2020-05-21", "2026-12-03"), "6 th 6 bln");
-  assert.equal(ageText("2026-10-20", "2026-12-03"), "1 bln");
+  assert.equal(ageText("2020-05-21", "2026-12-03"), "6y 6mo");
+  assert.equal(ageText("2026-10-20", "2026-12-03"), "1 mo");
   assert.deepEqual(cumulativeMastered([{ mastered_at: "2026-02-10" }, { mastered_at: "2026-02-20" }, { mastered_at: "2026-04-01" }, { mastered_at: null }]),
     [{ x: "2026-02", y: 2 }, { x: "2026-04", y: 3 }]);
   assert.match(goalText({ method: "prompting", config: { goal_code: "Id", min_count: 5 } }), /5× prompt Id/);
@@ -139,7 +139,7 @@ t("maintenance schedule follows the binder: 2x/week, weekly, fortnightly, monthl
     if (i < MAINT_STEPS.length - 1) { assert.equal(r.maintained, false); day = m.next_due; }
     else { assert.equal(r.maintained, true); assert.equal(m.done, true); }
   }
-  assert.deepEqual(labels, ["Pindah ke 1x seminggu", "Pindah ke 1x per 2 minggu", "Pindah ke 1x sebulan (1/3)", "Pindah ke 1x sebulan (2/3)", "Pindah ke 1x sebulan (3/3)", "Maintained"]);
+  assert.deepEqual(labels, ["Move to Once a week", "Move to Every 2 weeks", "Move to Monthly (1/3)", "Move to Monthly (2/3)", "Move to Monthly (3/3)", "Maintained"]);
   assert.equal(maintenanceDue({ status: "mastered", maintenance: m }, null, "2030-01-01"), false);   // maintained targets stop coming back
   const fail = advanceMaintenance({ enabled: true, step: 2, next_due: "2026-02-01" }, false, "2026-02-01");
   assert.equal(fail.reopen, true); assert.equal(fail.maintenance.step, 2);

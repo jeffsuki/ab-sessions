@@ -42,7 +42,7 @@ function Login() {
       } else {
         const { data, error } = await supabase.auth.signUp({ email: f.email, password: f.password, options: { data: { full_name: f.full_name } } });
         if (error) throw error;
-        if (!data.session) setMsg("Akun dibuat. Cek email untuk konfirmasi, lalu masuk.");
+        if (!data.session) setMsg("Account created. Check your email to confirm, then sign in.");
       }
     });
   };
@@ -50,17 +50,17 @@ function Login() {
     <div className="gate">
       <form className="card" style={{ width: "100%", maxWidth: 380 }} onSubmit={submit}>
         <img src={logo} alt="Above & Beyond" style={{ height: 48 }} />
-        <h1 style={{ margin: "16px 0 14px" }}>{mode === "in" ? "Masuk ke data sesi" : "Buat akun staf"}</h1>
+        <h1 style={{ margin: "16px 0 14px" }}>{mode === "in" ? "Sign in to session data" : "Create staff account"}</h1>
         {error && <div className="err">{error}</div>}
         {msg && <div className="ok">{msg}</div>}
-        {mode === "up" && <Field label="Nama lengkap"><input required value={f.full_name} onChange={set("full_name")} /></Field>}
+        {mode === "up" && <Field label="Full name"><input required value={f.full_name} onChange={set("full_name")} /></Field>}
         {known && mode === "in"
-          ? <p className="small muted" style={{ marginTop: 0 }}>Masuk sebagai <b>{known}</b>. <a onClick={forget}>Pakai akun lain</a></p>
+          ? <p className="small muted" style={{ marginTop: 0 }}>Signed in as <b>{known}</b>. <a onClick={forget}>Use another account</a></p>
           : <Field label="Email"><input type="email" required value={f.email} onChange={set("email")} /></Field>}
         <Field label="Password"><input type="password" required minLength={8} value={f.password} onChange={set("password")} /></Field>
-        <button className="btn primary" style={{ width: "100%" }} disabled={busy}>{busy ? "Memproses…" : mode === "in" ? "Masuk" : "Daftar"}</button>
+        <button className="btn primary" style={{ width: "100%" }} disabled={busy}>{busy ? "Processing…" : mode === "in" ? "Sign in" : "Sign up"}</button>
         <p className="small muted" style={{ textAlign: "center", marginBottom: 0 }}>
-          {mode === "in" ? <>Belum punya akun? <a onClick={() => setMode("up")}>Daftar</a></> : <>Sudah punya akun? <a onClick={() => setMode("in")}>Masuk</a></>}
+          {mode === "in" ? <>No account yet? <a onClick={() => setMode("up")}>Sign up</a></> : <>Already have an account? <a onClick={() => setMode("in")}>Sign in</a></>}
         </p>
       </form>
     </div>
@@ -101,14 +101,14 @@ export default function App() {
       <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
         <div className="card" style={{ maxWidth: 440 }}>
           <img src={logo} alt="" style={{ height: 44 }} />
-          <h1 style={{ marginTop: 12 }}>{me.error ? "Database belum siap" : "Menunggu aktivasi"}</h1>
+          <h1 style={{ marginTop: 12 }}>{me.error ? "Database not ready" : "Waiting for activation"}</h1>
           <div className="bar" />
           <p>{me.error
-            ? `Tidak bisa membaca data staf (${me.error}). Pastikan supabase/schema.sql sudah dijalankan.`
+            ? `Could not read staff data (${me.error}). Make sure supabase/schema.sql has been run.`
             : me.missing
-              ? "Akun ini belum terdaftar sebagai staf. Pastikan supabase/schema.sql dijalankan sebelum akun dibuat."
-              : "Akun Anda sudah dibuat, tetapi belum diaktifkan oleh admin. Minta admin membuka halaman Tim dan mengaktifkan akun Anda."}</p>
-          <button className="btn" onClick={() => supabase.auth.signOut()}>Keluar</button>
+              ? "This account is not registered as staff. Make sure supabase/schema.sql was run before the account was created."
+              : "Your account has been created but an admin has not activated it yet. Ask an admin to open the Team page and activate your account."}</p>
+          <button className="btn" onClick={() => supabase.auth.signOut()}>Sign out</button>
         </div>
       </div>
     );
@@ -121,28 +121,28 @@ export default function App() {
 
   // The page listing every child's assessments is for supervisors and admins only.
   const spv = isSpv(me);
-  const nav = [...(spv ? [["intake", "/intake", "Asesmen", ICON.clip]] : []), ["clients", "/clients", "Klien", ICON.people], ["repo", "/repo/curricula", "Pustaka", ICON.book], ["team", "/team", "Tim", ICON.key]];
+  const nav = [...(spv ? [["intake", "/intake", "Assessment", ICON.clip]] : []), ["clients", "/clients", "Clients", ICON.people], ["repo", "/repo/curricula", "Library", ICON.book], ["team", "/team", "Team", ICON.key]];
   const links = nav.map(([k, path, label, icon]) => <a key={k} className={top === k || (k === "intake" && top === "assess") ? "on" : ""} onClick={() => go(path)}>{icon}{label}</a>);
   return (
     <div className="shell">
       <header className="topbar">
         <div className="topbar-in">
           <a className="brand" onClick={() => go("/clients")}><img src={logo} alt="Above & Beyond" /></a>
-          <nav className="topnav" aria-label="Menu utama">{links}</nav>
-          <div className="topuser"><span><b>{me.full_name}</b>{me.role}</span><button className="btn sm" onClick={() => supabase.auth.signOut()}>Keluar</button></div>
+          <nav className="topnav" aria-label="Main menu">{links}</nav>
+          <div className="topuser"><span><b>{me.full_name}</b>{me.role}</span><button className="btn sm" onClick={() => supabase.auth.signOut()}>Sign out</button></div>
         </div>
       </header>
       <main className="main">
         <div className="page">
           {top === "clients" && !parts[1] && <Clients me={me} />}
           {top === "clients" && parts[1] && <ClientDetail clientId={parts[1]} tab={parts[2] || "overview"} sub={parts[3]} me={me} />}
-          {top === "intake" && (spv ? <Intake /> : <div className="card muted">Halaman Asesmen hanya untuk supervisor dan admin. Asesmen tiap anak ada di tab Asesmen pada data klien.</div>)}
+          {top === "intake" && (spv ? <Intake /> : <div className="card muted">The Assessment page is for supervisors and admins only. Each child's assessments are on the Assessment tab of the client record.</div>)}
           {top === "assess" && parts[2] && <AssessmentRun type={parts[1]} clientId={parts[2]} me={me} />}
           {top === "repo" && <Repository tab={parts[1] || "curricula"} sub={parts[2]} me={me} />}
           {top === "team" && <Team me={me} />}
         </div>
       </main>
-      <nav className="bottomnav">{links}<a onClick={() => supabase.auth.signOut()}>{ICON.out}Keluar</a></nav>
+      <nav className="bottomnav">{links}<a onClick={() => supabase.auth.signOut()}>{ICON.out}Sign out</a></nav>
     </div>
   );
 }

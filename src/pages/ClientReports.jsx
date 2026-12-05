@@ -18,24 +18,24 @@ export default function ClientReports({ ctx }) {
   }, [clientId]);
   const { error, act } = useAction();
   const staff = Object.fromEntries(ctx.staff.map(s => [s.id, s.full_name]));
-  const remove = r => { if (window.confirm(`Hapus laporan "${r.title}"?`)) act(async () => { await run(supabase.from("reports").delete().eq("id", r.id)); removeDraft(draftKey("report", r.id)); await state.reload(); }); };
+  const remove = r => { if (window.confirm(`Delete the report "${r.title}"?`)) act(async () => { await run(supabase.from("reports").delete().eq("id", r.id)); removeDraft(draftKey("report", r.id)); await state.reload(); }); };
   return (
     <>
       {error && <div className="err">{error}</div>}
-      <div className="row" style={{ marginBottom: 12 }}><button className="btn primary" onClick={() => go(`/report/${clientId}/${newId()}`)}>Tulis laporan baru</button></div>
-      {state.data?.offline && <div className="info">Daftar dari server belum bisa dimuat karena sinyal. Laporan yang tersimpan di perangkat ini tetap bisa dibuka.</div>}
+      <div className="row" style={{ marginBottom: 12 }}><button className="btn primary" onClick={() => go(`/report/${clientId}/${newId()}`)}>Write new report</button></div>
+      {state.data?.offline && <div className="info">The list could not be loaded from the server because of the signal. Reports saved on this device can still be opened.</div>}
       {state.data && (state.data.rows.length ? (
         <div className="card"><table className="t">
-          <thead><tr><th>Laporan</th><th>Status</th><th>Periode</th><th>Dibuat oleh</th><th>Diperbarui</th><th /></tr></thead>
+          <thead><tr><th>Reports</th><th>Status</th><th>Period</th><th>Created by</th><th>Updated</th><th /></tr></thead>
           <tbody>{state.data.rows.map(r => (
             <tr key={r.id}><td><b>{r.title}</b></td>
               <td>{r.status === "published" ? <Pill color="#3F7613" bg="#EDF7DF">Published</Pill> : <Pill color="#55657A" bg="#EAEFF5">Draft</Pill>}
-                {r.unsent && <> <Pill color="#A2540A" bg="#FDEBD8">Belum terkirim</Pill></>}</td>
+                {r.unsent && <> <Pill color="#A2540A" bg="#FDEBD8">Not sent</Pill></>}</td>
               <td>{fmtDate(r.date_from)} – {fmtDate(r.date_to)}</td><td>{staff[r.created_by] || "-"}</td><td>{fmtDate(r.updated_at)}</td>
-              <td style={{ textAlign: "right", whiteSpace: "nowrap" }}><button className="btn sm" onClick={() => go(`/report/${clientId}/${r.id}`)}>Buka</button>{" "}
-                <button className="btn sm danger" onClick={() => remove(r)}>Hapus</button></td></tr>))}</tbody>
+              <td style={{ textAlign: "right", whiteSpace: "nowrap" }}><button className="btn sm" onClick={() => go(`/report/${clientId}/${r.id}`)}>Open</button>{" "}
+                <button className="btn sm danger" onClick={() => remove(r)}>Delete</button></td></tr>))}</tbody>
         </table></div>
-      ) : <div className="card muted">Belum ada laporan untuk klien ini.</div>)}
+      ) : <div className="card muted">No reports for this client yet.</div>)}
     </>
   );
 }

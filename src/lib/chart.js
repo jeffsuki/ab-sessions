@@ -46,7 +46,7 @@ export function chartSvg({ series, phaseLines = [], goal = null, yLabel = "", wi
       lx += 26 + String(s.name).length * 6.5;
     });
   }
-  if (!xs.length) o += `<text x="${width / 2}" y="${height / 2}" text-anchor="middle" font-size="12" fill="#A0AEC0" ${font}>Belum ada data</text>`;
+  if (!xs.length) o += `<text x="${width / 2}" y="${height / 2}" text-anchor="middle" font-size="12" fill="#A0AEC0" ${font}>No data yet</text>`;
   return o + "</svg>";
 }
 
@@ -59,11 +59,11 @@ export function targetChart(target, entries, phaseLines = []) {
     const codes = (target.prompt_codes || []);
     return {
       series: codes.map(c => ({ name: c.code, color: c.color, points: entries.map(e => ({ x: e.date, y: Number(e.data?.counts?.[c.code]) || 0 })) })),
-      goal: Number(cfg.min_count) || null, phaseLines: lines, yLabel: "Jumlah per sesi",
+      goal: Number(cfg.min_count) || null, phaseLines: lines, yLabel: "Count per session",
     };
   }
   const goal = { trial: cfg.goal_pct, percentage: cfg.goal_pct, interval: cfg.goal_pct, frequency: cfg.goal_count, duration: cfg.goal_seconds, latency: cfg.goal_seconds }[target.method];
-  const yLabel = { trial: "% benar", percentage: "% benar", interval: "% interval", frequency: "Frekuensi", duration: "Detik", latency: "Detik (rata-rata)", probe: "Ya = 1" }[target.method];
+  const yLabel = { trial: "% correct", percentage: "% correct", interval: "% interval", frequency: "Frequency", duration: "Seconds", latency: "Seconds (average)", probe: "Ya = 1" }[target.method];
   return {
     series: [{ name: target.title, color: "#1E75BC", points: entries.map(e => ({ x: e.date, y: Number(e.value) || 0 })) }],
     goal: goal === undefined ? null : Number(goal), phaseLines: lines, yLabel,
@@ -78,9 +78,9 @@ export function svgToPng(svg, width = 760, height = 300, scale = 2) {
       const c = document.createElement("canvas");
       c.width = width * scale; c.height = height * scale;
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-      c.toBlob(b => (b ? b.arrayBuffer().then(buf => resolve(new Uint8Array(buf))) : reject(new Error("PNG gagal dibuat"))), "image/png");
+      c.toBlob(b => (b ? b.arrayBuffer().then(buf => resolve(new Uint8Array(buf))) : reject(new Error("The PNG could not be created"))), "image/png");
     };
-    img.onerror = () => reject(new Error("Grafik gagal dirender"));
+    img.onerror = () => reject(new Error("The chart could not be rendered"));
     img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   });
 }

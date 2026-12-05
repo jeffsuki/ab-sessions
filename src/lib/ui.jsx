@@ -29,8 +29,8 @@ export function useLoad(fn, deps) {
 }
 
 export function Loader({ state, children }) {
-  if (state.error) return <div className="err">Gagal memuat: {state.error}</div>;
-  if (state.loading && !state.data) return <div className="muted" style={{ padding: 30, textAlign: "center" }}>Memuat…</div>;
+  if (state.error) return <div className="err">Could not load: {state.error}</div>;
+  if (state.loading && !state.data) return <div className="muted" style={{ padding: 30, textAlign: "center" }}>Loading…</div>;
   return children(state.data);
 }
 
@@ -44,7 +44,7 @@ export function Modal({ title, onClose, children, wide }) {
       <div className="modal" style={wide ? { maxWidth: 820 } : null}>
         <div className="row spread" style={{ marginBottom: 12 }}>
           <h2 style={{ margin: 0 }}>{title}</h2>
-          <button className="btn sm" onClick={onClose}>Tutup</button>
+          <button className="btn sm" onClick={onClose}>Close</button>
         </div>
         {children}
       </div>
@@ -84,6 +84,6 @@ export function Avatar({ name, large }) {
 
 // Last few sessions as dots: green = goal met, orange = not yet.
 export function Dots({ recent }) {
-  if (!recent.length) return <span className="small muted">Belum ada sesi</span>;
-  return <span className="dots" title="Sesi terakhir, paling baru di kanan">{recent.map((ok, i) => <i key={i} className={ok ? "y" : "n"} />)}</span>;
+  if (!recent.length) return <span className="small muted">No sessions yet</span>;
+  return <span className="dots" title="Recent sessions, newest on the right">{recent.map((ok, i) => <i key={i} className={ok ? "y" : "n"} />)}</span>;
 }
