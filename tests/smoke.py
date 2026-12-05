@@ -481,14 +481,20 @@ try:
         expect(page.get_by_role("heading", name="VB-MAPP", exact=True)).to_be_visible()
         # client list: Blüm-style status filter and table view
         page.goto(f"{base}/clients")
-        page.get_by_role("button", name=re.compile(r"^Pending")).click()
+        nav = page.locator(".lib-tabs a")
+        assert [t.split("\n")[0].strip() for t in nav.all_inner_texts()] == ["Active clients", "At risk of discharge", "Pending", "Assessment only", "Discharged clients"], nav.all_inner_texts()
+        expect(nav.nth(0)).to_have_class("on")                     # opens on Active clients
+        nav.nth(2).click()
         expect(page.locator(".person")).to_have_count(1)
         expect(page.locator(".person")).to_contain_text("Anak Intake")
         page.get_by_role("button", name="Table").click()
         expect(page.locator("table.t tbody tr")).to_have_count(1)
         page.screenshot(path=f"{shots}/clients-table.png", full_page=True)
         page.get_by_role("button", name="Card").click()
-        page.get_by_role("button", name="Hapus filter").click()
+        page.get_by_placeholder("Cari nama di semua status").fill("klien")   # search looks through every section
+        expect(page.locator(".person", has_text="Klien Uji")).to_be_visible()
+        page.get_by_placeholder("Cari nama di semua status").fill("")
+        nav.nth(0).click()
         page.screenshot(path=f"{shots}/clients-card.png", full_page=True)
         page.goto(f"{base}/intake")
         row = page.locator(".item.intake", has_text="Anak Intake")

@@ -22,11 +22,13 @@ export const STATUSES = {
 };
 export const STATUS_ORDER = ["in_acquisition", "pending", "paused", "mastered", "discontinued"];
 
-// Same four statuses as Blüm. on_hold is kept only so older records still show a label.
-export const CLIENT_STATUSES = { active: "Active", pending: "Pending", at_risk: "At risk of discharge", discharged: "Discharged" };
+// Blüm's four statuses plus Assessment only (assessed, no therapy). on_hold is kept only so older records still show a label.
+export const CLIENT_STATUSES = { active: "Active", at_risk: "At risk of discharge", pending: "Pending", assessment_only: "Assessment only", discharged: "Discharged" };
+// Left navigation of the client list, in the order the centre works through them.
+export const CLIENT_SECTIONS = { active: "Active clients", at_risk: "At risk of discharge", pending: "Pending", assessment_only: "Assessment only", discharged: "Discharged clients" };
 export const CLIENT_STATUS_LEGACY = { on_hold: "Ditunda" };
 export const clientStatusLabel = s => CLIENT_STATUSES[s] || CLIENT_STATUS_LEGACY[s] || s;
-export const CLIENT_STATUS_COLORS = { active: ["#3F7613", "#EDF7DF"], pending: ["#4A5A6E", "#E9EEF4"], at_risk: ["#B4530A", "#FDEBD8"], discharged: ["#B4234B", "#FCE4EC"], on_hold: ["#4A5A6E", "#E9EEF4"] };
+export const CLIENT_STATUS_COLORS = { active: ["#3F7613", "#EDF7DF"], pending: ["#4A5A6E", "#E9EEF4"], at_risk: ["#B4530A", "#FDEBD8"], discharged: ["#B4234B", "#FCE4EC"], assessment_only: ["#1B6DB2", "#E3EEF9"], on_hold: ["#4A5A6E", "#E9EEF4"] };
 
 export function defaultConfig(method) {
   switch (method) {

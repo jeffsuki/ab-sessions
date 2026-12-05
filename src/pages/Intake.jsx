@@ -100,6 +100,7 @@ export default function Intake() {
         const name = Object.fromEntries(clients.map(c => [c.id, c.full_name]));
         const waiting = clients.filter(c => c.status === "pending");
         const has = (c, kind) => docs.some(d => d.client_id === c.id && d.kind === kind);
+        const assessedOnly = c => act(async () => { await run(supabase.from("clients").update({ status: "assessment_only" }).eq("id", c.id)); await state.reload(); });
         const begin = c => act(async () => { await run(supabase.from("clients").update({ status: "active", date_admitted: c.date_admitted || todayStr() }).eq("id", c.id)); await state.reload(); });
         const history = [
           ...assessments.map(a => ({ key: `a${a.id}`, date: a.assessment_date || a.created_at.slice(0, 10), client_id: a.client_id, who: a.client_id ? name[a.client_id] : a.client_name || "Tanpa nama",
@@ -117,6 +118,7 @@ export default function Intake() {
                 <div className="grow"><b>{c.full_name}</b><div className="small muted">{c.date_of_birth ? ageText(c.date_of_birth) : "Tanggal lahir belum diisi"}{c.airtable_client_id ? ", terhubung ke CRM" : ""}</div>
                   <div className="row" style={{ gap: 6, marginTop: 6 }}>{steps.map(([label, ok]) => <span key={label} className={"step" + (ok ? " ok" : "")}>{label}</span>)}</div></div>
                 <button className="btn sm" onClick={() => go(`/clients/${c.id}/assessment`)}>Buka</button>
+                <button className="btn sm" title="Asesmen selesai, tidak lanjut terapi" onClick={() => assessedOnly(c)}>Asesmen saja</button>
                 <button className="btn sm primary" onClick={() => begin(c)}>Mulai terapi</button>
               </div>);
           })}</div> : <div className="card muted">Tidak ada anak yang sedang dalam proses asesmen. Pilih Daftarkan anak setelah pendaftaran masuk lewat CRM.</div>}
