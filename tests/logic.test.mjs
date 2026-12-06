@@ -229,6 +229,8 @@ t("client access: assessment-only is supervisor-only; discharged needs a session
   assert.equal(canOpenClient(th, dc, []), false); assert.equal(canOpenClient(th, dc, ["c2"]), true);
   assert.equal(canOpenClient(sp, dc, []), true); assert.equal(canOpenClient(ad, dc, []), true);
   assert.equal(canOpenClient(th, ac, []), true);
+  const as = { id: "x1", role: "assessor" };      // assessor = supervisor access
+  assert.equal(canOpenClient(as, ao), true); assert.equal(canOpenClient(as, dc, []), true);
 });
 
 await Promise.all(pending);

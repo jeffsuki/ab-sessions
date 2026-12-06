@@ -442,3 +442,11 @@ create policy clients_update on public.clients for update to authenticated
   using ((select private.is_staff()) and (status <> 'assessment_only' or (select private.is_spv())))
   with check ((select private.is_staff()));
 create policy clients_delete on public.clients for delete to authenticated using ((select private.is_spv()));
+
+-- Assessor role: same access as supervisor. New accounts can also be made by an admin through the add-staff edge function.
+alter table public.staff drop constraint if exists staff_role_check;
+alter table public.staff add constraint staff_role_check check (role in ('therapist','assessor','supervisor','admin'));
+create or replace function private.is_spv() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.staff where id = (select auth.uid()) and active and role in ('assessor','supervisor','admin'));
+$$;

@@ -99,6 +99,11 @@ export const supabase = {
     createSignedUrl: async path => ({ data: { signedUrl: `about:blank#${path}` }, error: null }),
     remove: async () => ({ data: [], error: null }),
   }) },
+  functions: { invoke: async (name, { body }) => {      // stands in for the add-staff edge function
+    if (db.staff[0].role !== "admin") return { data: { error: "Only an admin can add users" }, error: null };
+    db.staff.push({ id: uid(), full_name: body.full_name, email: body.email, role: body.role, active: true, created_at: now() });
+    return { data: { id: "new" }, error: null };
+  } },
   auth: {
     getSession: async () => ({ data: { session: { user: { id: "me" } } } }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),

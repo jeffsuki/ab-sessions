@@ -525,6 +525,17 @@ try:
             assert page.evaluate("document.documentElement.scrollWidth - window.innerWidth") <= 0, f"databank picker at {label}"
             page.screenshot(path=f"{shots}/{label}-picker.png")
         print("responsive check ok: phone, tablet, tablet-wide, desktop")
+        # team: an admin adds an assessor
+        page.goto("http://localhost:5199/#/team")
+        page.get_by_role("button", name="Add user").click()
+        page.get_by_label("Full name").fill("Asesor Uji")
+        page.get_by_label("Email").fill("asesor@test")
+        page.locator(".modal select").select_option("assessor")
+        page.get_by_label("Temporary password").fill("rahasia123")
+        page.get_by_role("button", name="Create user").click()
+        expect(page.get_by_role("cell", name="Asesor Uji")).to_be_visible()
+        expect(page.get_by_label("Role of Asesor Uji")).to_have_value("assessor")
+        print("team ok: admin added an assessor")
         # access rules: a therapist never sees assessment-only children; discharged files list for all but open only after a session
         tp = b.new_page(viewport={"width": 1280, "height": 900})
         tp.route("**/fonts.googleapis.com/**", lambda r: r.fulfill(status=200, content_type="text/css", body=""))
@@ -545,6 +556,9 @@ try:
         tp.get_by_placeholder("Search name in all statuses").fill("Lulus Dengan")
         tp.get_by_text("Lulus Dengan Sesi").click()
         expect(tp.get_by_role("heading", name="Lulus Dengan Sesi")).to_be_visible()
+        tp.goto("http://localhost:5199/?as=therapist#/team")
+        expect(tp.get_by_role("heading", name="Staff & access")).to_be_visible()
+        expect(tp.get_by_role("button", name="Add user")).to_have_count(0)
         print("access rules ok: assessment-only hidden, discharged gated by sessions")
         b.close()
     if errors:

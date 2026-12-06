@@ -250,7 +250,9 @@ export const canOpenClient = (me, client, myClientIds = []) => {
   if (client.status === "discharged") return myClientIds.includes(client.id);
   return true;
 };
-export const isSpv = me => !!me && (me.role === "supervisor" || me.role === "admin");
+export const ROLES = { therapist: "Therapist", assessor: "Assessor", supervisor: "Supervisor", admin: "Admin" };
+// Assessors have the same access as supervisors.
+export const isSpv = me => !!me && ["assessor", "supervisor", "admin"].includes(me.role);
 // Targets that take data (a group row is only a container for its items).
 export const isItem = t => t.kind !== "group";
 
