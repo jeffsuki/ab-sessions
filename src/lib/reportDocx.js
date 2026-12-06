@@ -71,7 +71,7 @@ export async function buildReportBlob({ client, report, targets, history, lines,
 function pack(children, logo, caption) {
   const header = new Header({ children: [
     new Table({ width: { size: 9000, type: WidthType.DXA }, borders: noBorders, rows: [new TableRow({ children: [
-      new TableCell({ width: { size: 5000, type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ children: [new ImageRun({ data: logo, type: "png", transformation: { width: 140, height: 56 } })] })] }),
+      new TableCell({ width: { size: 5000, type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ children: [new ImageRun({ data: logo, type: "png", transformation: { width: 140, height: 62 } })] })] }),
       new TableCell({ width: { size: 4000, type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [run(caption, { size: 17, color: B.gray })] })] })] })] }),
     new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: B.line, space: 4 } }, children: [] })] });
   const footer = new Footer({ children: [new Paragraph({ border: { top: { style: BorderStyle.SINGLE, size: 4, color: B.line, space: 4 } }, tabStops: [{ type: TabStopType.RIGHT, position: 9000 }],

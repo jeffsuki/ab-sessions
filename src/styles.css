@@ -36,7 +36,7 @@ button { font:inherit; }
 /* phones only: menu moves to the bottom, within thumb reach */
 @media (max-width:640px) {
   .topbar-in { height:56px; padding:0 14px; justify-content:center; }
-  .brand img { height:34px; }
+  .brand img { height:38px; }
   .topnav, .topuser { display:none; }
   .page { padding:16px 14px 96px; }
   .bottomnav { display:flex; position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--line); z-index:30; padding:6px 8px calc(6px + env(safe-area-inset-bottom)); }
@@ -342,7 +342,7 @@ table.t th { font-weight:500; }
 /* top bar: brand rule on top, current section underlined */
 .topbar::before { content:""; display:block; height:3px; background:linear-gradient(90deg, var(--green) 0 34%, var(--blue) 34% 100%); }
 .topbar-in { height:60px; }
-.brand img { height:36px; }
+.brand img { height:42px; width:auto; }
 .topnav { gap:22px; align-self:stretch; }
 .topnav a { border-radius:0; padding:0 2px; background:none; border-bottom:3px solid transparent; border-top:3px solid transparent; }
 .topnav a:hover { background:none; color:var(--ink); }

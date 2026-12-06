@@ -149,7 +149,7 @@ export async function letterheadHeader(dateLabel) {
         borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE }, insideHorizontal: { style: BorderStyle.NONE }, insideVertical: { style: BorderStyle.NONE } },
         rows: [new TableRow({ children: [
           new TableCell({ width: { size: 5000, type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER,
-            children: [new Paragraph({ children: [new ImageRun({ data: logo, transformation: { width: 140, height: 56 }, type: "png" })] })] }),
+            children: [new Paragraph({ children: [new ImageRun({ data: logo, transformation: { width: 140, height: 62 }, type: "png" })] })] }),
           new TableCell({ width: { size: 4000, type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER,
             children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: dateLabel, size: 18, color: BRAND.gray, font: BRAND.font })] })] }),
         ] })],
