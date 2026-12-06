@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { advanceMaintenance, startMaintenance, MAINT_STEPS, probeStatus, quarterOf, quarterRange, inQuarter, personalize, caregiverDue } from "../src/lib/logic.js";
+import { canOpenClient, advanceMaintenance, startMaintenance, MAINT_STEPS, probeStatus, quarterOf, quarterRange, inQuarter, personalize, caregiverDue } from "../src/lib/logic.js";
 import { metric, meetsMasteryRule, recommendationFor, maintenanceDue, statusPatch, ageText, cumulativeMastered, emptyData, goalText, masteryProgress } from "../src/lib/logic.js";
 
 import { LocalFirst, readDraft } from "../src/lib/localFirst.js";
@@ -219,6 +219,16 @@ ta("local-first: a recovered unsent draft is sent again after reopening", async 
   await sleep(30);
   assert.deepEqual(sent, ["belum terkirim"]);
   lf.destroy();
+});
+
+t("client access: assessment-only is supervisor-only; discharged needs a session", () => {
+  const th = { id: "t1", role: "therapist" }, sp = { id: "s1", role: "supervisor" }, ad = { id: "a1", role: "admin" };
+  const ao = { id: "c1", status: "assessment_only" }, dc = { id: "c2", status: "discharged" }, ac = { id: "c3", status: "active" };
+  assert.equal(canOpenClient(th, ao, ["c1"]), false);
+  assert.equal(canOpenClient(sp, ao), true); assert.equal(canOpenClient(ad, ao), true);
+  assert.equal(canOpenClient(th, dc, []), false); assert.equal(canOpenClient(th, dc, ["c2"]), true);
+  assert.equal(canOpenClient(sp, dc, []), true); assert.equal(canOpenClient(ad, dc, []), true);
+  assert.equal(canOpenClient(th, ac, []), true);
 });
 
 await Promise.all(pending);

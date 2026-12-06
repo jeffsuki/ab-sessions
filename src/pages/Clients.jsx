@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { supabase, run } from "../supabase.js";
 import { useLoad, Loader, Modal, Field, Avatar, go, useAction, Pill } from "../lib/ui.jsx";
-import { CLIENT_STATUSES, CLIENT_SECTIONS, CLIENT_STATUS_COLORS, clientStatusLabel, ageText, fmtDate, todayStr } from "../lib/logic.js";
+import { isSpv, canOpenClient, CLIENT_STATUSES, CLIENT_SECTIONS, CLIENT_STATUS_COLORS, clientStatusLabel, ageText, fmtDate, todayStr } from "../lib/logic.js";
 
 export function ClientForm({ initial, onSaved, onClose, intake }) {
   const [f, setF] = useState(initial || { full_name: "", nickname: "", date_of_birth: "", gender: "", status: "active", date_admitted: todayStr(), client_no: "", airtable_client_id: "", note: "" });
@@ -63,17 +63,18 @@ const dmy = d => d.slice(0, 10).split("-").reverse().join("/");     // 19/07/202
 const SORTS = { recent: "Newest first", name: "Name A-Z", youngest: "Youngest first" };
 const pref = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
 
-export default function Clients() {
+export default function Clients({ me }) {
   const state = useLoad(async () => {
-    const [clients, targets, recs, links, staff] = await Promise.all([
+    const [clients, targets, recs, links, staff, mine] = await Promise.all([
       run(supabase.from("clients").select("*").order("full_name")),
       run(supabase.from("targets").select("client_id,status").eq("status", "in_acquisition")),
       run(supabase.from("recommendations").select("client_id,status").eq("status", "new")),
       run(supabase.from("client_staff").select("client_id,staff_id")),
       run(supabase.from("staff").select("id,full_name").order("full_name")),
+      isSpv(me) ? Promise.resolve([]) : run(supabase.from("sessions").select("client_id").eq("staff_id", me?.id)),
     ]);
     const count = rows => rows.reduce((m, r) => ({ ...m, [r.client_id]: (m[r.client_id] || 0) + 1 }), {});
-    return { clients, active: count(targets), waiting: count(recs), links, staff };
+    return { clients, active: count(targets), waiting: count(recs), links, staff, mine: [...new Set(mine.map(r => r.client_id))] };
   }, []);
   const [q, setQ] = useState("");
   const [status, setStatusRaw] = useState(() => pref("ab:clients-status", "active"));
@@ -83,7 +84,8 @@ export default function Clients() {
   const [view, setViewRaw] = useState(() => pref("ab:clients-view", "card"));
   const setView = v => { setViewRaw(v); try { localStorage.setItem("ab:clients-view", v); } catch { /* private mode */ } };
   const [adding, setAdding] = useState(false);
-  const open = c => go(`/clients/${c.id}/overview`);
+  const [locked, setLocked] = useState(false);
+  const open = (c, mine) => { if (canOpenClient(me, c, mine)) go(`/clients/${c.id}/overview`); else { setLocked(c.full_name); setTimeout(() => setLocked(false), 5000); } };
   return (
     <>
       <div className="row spread" style={{ marginBottom: 16 }}>
@@ -91,12 +93,13 @@ export default function Clients() {
           <div className="seg">{[["card", "Card"], ["table", "Table"]].map(([k, v]) => <button key={k} className={view === k ? "on" : ""} onClick={() => setView(k)}>{v}</button>)}</div></div>
         <button className="btn primary" onClick={() => setAdding(true)}>Add client</button>
       </div>
-      <Loader state={state}>{({ clients, active, waiting, links, staff }) => {
+      <Loader state={state}>{({ clients, active, waiting, links, staff, mine }) => {
         const names = Object.fromEntries(staff.map(s => [s.id, s.full_name]));
         const team = id => links.filter(l => l.client_id === id).map(l => names[l.staff_id]).filter(Boolean);
         const text = q.trim();
-        const sections = { ...CLIENT_SECTIONS, ...(clients.some(c => c.status === "on_hold") ? { on_hold: "On hold" } : {}) };
+        const sections = Object.fromEntries(Object.entries({ ...CLIENT_SECTIONS, ...(clients.some(c => c.status === "on_hold") ? { on_hold: "On hold" } : {}) }).filter(([k]) => k !== "assessment_only" || isSpv(me)));
         const rows = clients.filter(c =>
+          (c.status !== "assessment_only" || isSpv(me)) &&
           (text ? true : c.status === status) &&      // a search looks through every section
           (!therapist || links.some(l => l.client_id === c.id && l.staff_id === therapist)) &&
           `${c.full_name} ${c.nickname || ""}`.toLowerCase().includes(q.toLowerCase()))
@@ -115,15 +118,16 @@ export default function Clients() {
               {Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
             <span className="small muted">{text ? `${rows.length} results in all statuses` : `${rows.length} clients, ${sections[status] || ""}`}</span>
           </div>
+          {locked && <div className="card" role="status" style={{ marginBottom: 12 }}>{locked}'s file is closed. Only supervisors, admins and therapists who have run a session with this child can open a discharged client.</div>}
           {!rows.length ? <div className="card muted">{clients.length ? text || therapist ? "No clients match this search." : "No clients in this section." : "No clients yet. Add the first client to start recording sessions."}</div>
           : view === "table" ? <div className="card" style={{ overflowX: "auto" }}><table className="t">
               <thead><tr><th>Name</th><th>Nickname</th><th>Status</th><th>Age</th><th>Date of birth</th><th>Gender</th><th>Therapist</th></tr></thead>
               <tbody>{rows.map(c => (
-                <tr key={c.id} style={{ cursor: "pointer" }} onClick={() => open(c)}><td><b>{c.full_name}</b></td><td>{c.nickname || "-"}</td><td><StatusTag status={c.status} /></td>
+                <tr key={c.id} className={canOpenClient(me, c, mine) ? "" : "locked"} style={{ cursor: canOpenClient(me, c, mine) ? "pointer" : "not-allowed" }} onClick={() => open(c, mine)}><td><b>{c.full_name}</b></td><td>{c.nickname || "-"}</td><td><StatusTag status={c.status} /></td>
                   <td>{c.date_of_birth ? ageText(c.date_of_birth) : "-"}</td><td>{c.date_of_birth ? dmy(c.date_of_birth) : "-"}</td><td>{c.gender || "-"}</td><td className="muted">{team(c.id).join(", ") || "-"}</td></tr>))}</tbody>
             </table></div>
           : <div className="people">{rows.map(c => (
-            <div key={c.id} className="person" role="link" tabIndex={0} onClick={() => open(c)} onKeyDown={e => { if (e.key === "Enter") open(c); }}>
+            <div key={c.id} className={`person${canOpenClient(me, c, mine) ? "" : " locked"}`} role="link" aria-disabled={!canOpenClient(me, c, mine)} tabIndex={0} onClick={() => open(c, mine)} onKeyDown={e => { if (e.key === "Enter") open(c, mine); }}>
               <Avatar name={c.nickname || c.full_name} />
               <div className="grow">
                 <b>{c.full_name}</b>

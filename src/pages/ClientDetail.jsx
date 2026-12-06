@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { supabase, run } from "../supabase.js";
 import { useLoad, Loader, Modal, Field, StatusPill, Pill, Avatar, Dots, go, useAction } from "../lib/ui.jsx";
-import { clientStatusLabel, REC_KINDS, METHODS, ageText, fmtDate, goalText, cumulativeMastered, metric, masteryProgress, maintenanceDue, todayStr } from "../lib/logic.js";
+import { canOpenClient, clientStatusLabel, REC_KINDS, METHODS, ageText, fmtDate, goalText, cumulativeMastered, metric, masteryProgress, maintenanceDue, todayStr } from "../lib/logic.js";
 import { startSession, decideRecommendation, downloadBlob, loadHistory } from "../lib/data.js";
 import { chartSvg } from "../lib/chart.js";
 import { ClientForm } from "./Clients.jsx";
@@ -198,7 +198,7 @@ const TABS = { overview: "Overview", assessment: "Assessment", program: "Program
 export default function ClientDetail({ clientId, tab: rawTab, sub: rawSub, me }) {
   const tab = rawTab === "binder" ? "program" : rawTab, sub = rawTab === "binder" && rawSub === "program" ? undefined : rawSub;
   const state = useLoad(async () => {
-    const [client, targets, curricula, prompts, staff, links, open] = await Promise.all([
+    const [client, targets, curricula, prompts, staff, links, open, mine] = await Promise.all([
       run(supabase.from("clients").select("*").eq("id", clientId).single()),
       run(supabase.from("targets").select("*").eq("client_id", clientId)),
       run(supabase.from("curricula").select("*").order("name")),
@@ -206,12 +206,15 @@ export default function ClientDetail({ clientId, tab: rawTab, sub: rawSub, me })
       run(supabase.from("staff").select("*").order("full_name")),
       run(supabase.from("client_staff").select("staff_id").eq("client_id", clientId)),
       run(supabase.from("sessions").select("id").eq("client_id", clientId).eq("status", "in_progress").limit(1)),
+      run(supabase.from("sessions").select("client_id").eq("client_id", clientId).eq("staff_id", me?.id).limit(1)),
     ]);
-    return { client, targets, curricula, prompts, staff, assigned: links.map(l => l.staff_id), openSession: open[0]?.id || null };
+    return { client, allowed: canOpenClient(me, client, mine.map(r => r.client_id)), targets, curricula, prompts, staff, assigned: links.map(l => l.staff_id), openSession: open[0]?.id || null };
   }, [clientId]);
   const { busy, error, act } = useAction();
   return (
     <Loader state={state}>{d => {
+      if (!d.allowed) return (<><a className="small" onClick={() => go("/clients")}>Back to client list</a>
+        <div className="card" style={{ marginTop: 12 }}><h2>This file is closed</h2><p className="muted">Discharged clients can be opened by supervisors, admins and therapists who have run at least one session with the child.</p></div></>);
       const ctx = { ...d, me, reload: state.reload };
       const c = d.client;
       const team = d.staff.filter(s => d.assigned.includes(s.id)).map(s => s.full_name);

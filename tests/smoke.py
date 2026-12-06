@@ -525,6 +525,27 @@ try:
             assert page.evaluate("document.documentElement.scrollWidth - window.innerWidth") <= 0, f"databank picker at {label}"
             page.screenshot(path=f"{shots}/{label}-picker.png")
         print("responsive check ok: phone, tablet, tablet-wide, desktop")
+        # access rules: a therapist never sees assessment-only children; discharged files list for all but open only after a session
+        tp = b.new_page(viewport={"width": 1280, "height": 900})
+        tp.route("**/fonts.googleapis.com/**", lambda r: r.fulfill(status=200, content_type="text/css", body=""))
+        tp.goto("http://localhost:5199/?as=therapist#/clients")
+        expect(tp.get_by_role("heading", name="Clients", exact=True)).to_be_visible()
+        expect(tp.locator(".lib-tabs a", has_text="Assessment only")).to_have_count(0)
+        tp.get_by_placeholder("Search name in all statuses").fill("Anak")
+        expect(tp.get_by_text("Aktif Anak")).to_be_visible()
+        expect(tp.get_by_text("Asesmen Anak")).to_have_count(0)
+        tp.get_by_placeholder("Search name in all statuses").fill("Lulus")
+        expect(tp.get_by_text("Lulus Tanpa Sesi")).to_be_visible()          # still in the list
+        tp.get_by_text("Lulus Tanpa Sesi").click()
+        expect(tp.get_by_text("file is closed")).to_be_visible()
+        assert "/clients/k4" not in tp.url, "therapist opened a discharged child with no session"
+        tp.goto("http://localhost:5199/?as=therapist#/clients/k4/overview")  # typed address is blocked too
+        expect(tp.get_by_role("heading", name="This file is closed")).to_be_visible()
+        tp.goto("http://localhost:5199/?as=therapist#/clients")
+        tp.get_by_placeholder("Search name in all statuses").fill("Lulus Dengan")
+        tp.get_by_text("Lulus Dengan Sesi").click()
+        expect(tp.get_by_role("heading", name="Lulus Dengan Sesi")).to_be_visible()
+        print("access rules ok: assessment-only hidden, discharged gated by sessions")
         b.close()
     if errors:
         print("BROWSER ERRORS:"); [print(" ", e) for e in errors]; sys.exit(1)

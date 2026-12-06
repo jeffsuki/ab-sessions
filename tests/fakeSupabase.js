@@ -84,6 +84,13 @@ class Q {
   then(res, rej) { return Promise.resolve(this.exec()).then(res, rej); }
 }
 
+// ?as=therapist signs in as a therapist and seeds one child per status rule (used by the access-rule check in smoke.py)
+if (typeof location !== "undefined" && /[?&]as=therapist/.test(location.search)) {
+  db.staff[0] = { ...db.staff[0], full_name: "Terapis Uji", role: "therapist" };
+  const c = (id, full_name, status) => ({ id, full_name, nickname: null, date_of_birth: "2020-01-01", gender: null, status, created_at: now(), profile: {} });
+  db.clients = [c("k1", "Aktif Anak", "active"), c("k2", "Asesmen Anak", "assessment_only"), c("k3", "Lulus Dengan Sesi", "discharged"), c("k4", "Lulus Tanpa Sesi", "discharged")];
+  db.sessions = [{ id: "s1", client_id: "k3", staff_id: "me", session_date: "2026-01-01", status: "completed", started_at: now(), ended_at: now(), note: null }];
+}
 export const SUPABASE_URL = "fake"; export const SUPABASE_KEY = "fake";
 export const supabase = {
   from: table => new Q(table),

@@ -242,6 +242,14 @@ export function masteryProgress(target, history) {
 }
 
 // Supervisors and admins manage the clinical library and priority programs.
+// Who may open a client: assessment-only children are for supervisors and admins; a discharged child's file is also open to
+// therapists who ran at least one session with that child (everyone can still see the discharged list).
+export const canOpenClient = (me, client, myClientIds = []) => {
+  if (isSpv(me)) return true;
+  if (client.status === "assessment_only") return false;
+  if (client.status === "discharged") return myClientIds.includes(client.id);
+  return true;
+};
 export const isSpv = me => !!me && (me.role === "supervisor" || me.role === "admin");
 // Targets that take data (a group row is only a container for its items).
 export const isItem = t => t.kind !== "group";

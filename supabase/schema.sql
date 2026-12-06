@@ -432,3 +432,13 @@ create policy "staff delete client docs" on storage.objects for delete to authen
 -- Assessments are filled in inside this app by signed-in staff.
 create policy "staff can insert assessments" on public.assessments for insert to authenticated with check ((select private.is_staff()));
 create policy "staff upload assessment files" on storage.objects for insert to authenticated with check (bucket_id = 'assessment-files' and (select private.is_staff()));
+
+-- Clients: assessment-only children are visible to supervisors and admins only. (Opening a discharged file is limited in the app.)
+drop policy if exists active_staff_all on public.clients;
+create policy clients_select on public.clients for select to authenticated
+  using ((select private.is_staff()) and (status <> 'assessment_only' or (select private.is_spv())));
+create policy clients_insert on public.clients for insert to authenticated with check ((select private.is_staff()));
+create policy clients_update on public.clients for update to authenticated
+  using ((select private.is_staff()) and (status <> 'assessment_only' or (select private.is_spv())))
+  with check ((select private.is_staff()));
+create policy clients_delete on public.clients for delete to authenticated using ((select private.is_spv()));
