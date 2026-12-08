@@ -114,8 +114,26 @@ try:
         page.locator(".tabs a", has_text="Program").click()
         page.get_by_role("button", name="All, including completed").click()   # completed programs are hidden by default
         page.locator(".item", has_text="Manding verbal").locator("b").first.click()
-        expect(page.locator(".chart svg circle").first).to_be_visible()
-        expect(page.get_by_role("heading", name="Session records (1)")).to_be_visible()
+        # the row opens in place: details, then graph, then session records (no new page)
+        panel = page.locator(".tpanel")
+        expect(panel.get_by_role("heading", name="Details")).to_be_visible()
+        assert "/program" in page.url and page.url.rstrip("/").endswith("/program"), page.url
+        expect(panel.locator(".chart svg path").first).to_be_visible()          # prompts are drawn in their own shapes
+        expect(panel.get_by_role("heading", name="Session records")).to_be_visible()
+        expect(panel.locator("table.recs .rc.on", has_text="5")).to_have_css("background-color", "rgb(103, 80, 164)")   # Id, Blüm purple
+        panel.get_by_role("button", name="Percentage").click()
+        expect(panel.locator("table.recs .rc.on", has_text="83%")).to_be_visible()
+        panel.get_by_role("button", name="Frequency").click()
+        page.screenshot(path=f"{shots}/target-open.png", full_page=True)
+        # a record can be corrected afterwards
+        panel.locator(".rowmenu summary").click()
+        panel.get_by_role("button", name="Edit record").click()
+        page.locator(".modal").get_by_label("Independent").fill("6")
+        page.get_by_role("button", name="Save record").click()
+        page.wait_for_function("window.__db.session_entries.some(e => e.value === 6 && e.data.counts.Id === 6 && e.data.seq.length === 7)")
+        expect(panel.locator("table.recs .rc.on", has_text="6")).to_be_visible()
+        page.locator(".item", has_text="Manding verbal").locator("b").first.click()   # click again to close
+        expect(page.locator(".tpanel")).to_have_count(0)
 
         # completed session opens read-only; profile
         page.locator(".tabs a", has_text="Sessions").click()
@@ -267,7 +285,7 @@ try:
         page.locator(".tgroup .item", has_text="Identify action").first.locator("b").first.click()
         page.get_by_placeholder("Add items, separated by commas").fill("menangis, mandi")
         page.get_by_role("button", name="Add item").click()
-        expect(page.locator(".list .item")).to_have_count(5)
+        expect(page.locator(".tgroup .item.sub")).to_have_count(5)
         # board view: all targets visible, the group as one card holding its items
         page.get_by_role("button", name="Continue session").click()
         page.get_by_role("button", name="Add target").click()
@@ -353,10 +371,17 @@ try:
         # probe: all correct completes the program, with no teaching and no maintenance, and it leaves the working list
         own("Mand for help").get_by_role("button", name="Probe", exact=True).click()
         for k in (1, 2, 3): page.get_by_label(f"Mand for help, trial {k}: empty").click()
-        page.get_by_role("button", name="Done: already mastered").click()
+        page.get_by_role("button", name="Save probe").click()
+        expect(page.get_by_role("heading", name="Probe passed")).to_be_visible()     # asks; it does not master on its own
+        page.get_by_role("button", name="Not now").click()
+        expect(own("Mand for help").locator(".palert")).to_have_text("Probe passed")  # small red reminder on the row
+        assert page.evaluate("window.__db.targets.find(t => t.title === 'Mand for help' && t.priority_item_id).status") == "pending"
+        expect(own("Mand for help").get_by_label("Status Mand for help").locator("option[value=mastered]")).to_have_text("[PROBE OUT] Mastered")
+        own("Mand for help").locator(".palert").click()
+        page.get_by_role("button", name="Yes, mark mastered").click()
         expect(own("Mand for help")).to_have_count(0)
         t = page.evaluate("window.__db.targets.find(t => t.title === 'Mand for help' && t.priority_item_id)")
-        assert t["status"] == "mastered" and t["maintenance"]["enabled"] is False, t
+        assert t["status"] == "mastered" and t["maintenance"]["enabled"] is False and t["maintenance"]["probe_out"] is True, t
         # several items: the ones the child cannot do go In acquisition
         own("Tact color: red").get_by_role("button", name="Probe", exact=True).click()
         page.get_by_label("Add items, one per line").fill("Tact color: blue\nTact color: green")
@@ -376,7 +401,7 @@ try:
         expect(page.locator(".item", has_text="Tantrum").first).to_contain_text("Outside priority")
         page.screenshot(path=f"{shots}/program-binder.png", full_page=True)
         page.get_by_role("button", name="All, including completed").click()
-        expect(own("Mand for help")).to_contain_text("PROBE-OUT")
+        expect(own("Mand for help")).to_contain_text("[PROBE OUT] Mastered")
         page.get_by_role("button", name="Probe history").click()
         # ad-hoc probe: the items that failed become a grouped target
         page.get_by_role("button", name="New probe").click()

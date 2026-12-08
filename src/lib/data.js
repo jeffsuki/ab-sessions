@@ -1,6 +1,6 @@
 // Data operations shared by several pages.
 import { supabase, run } from "../supabase.js";
-import { defaultConfig, emptyData, maintenanceDue, metric, recommendationFor, statusPatch, todayStr, REC_KINDS, advanceMaintenance } from "./logic.js";
+import { defaultConfig, emptyData, maintenanceDue, metric, recommendationFor, statusPatch, todayStr, REC_KINDS, advanceMaintenance, statusPatchFor, probePassed } from "./logic.js";
 
 // Recorded entries of completed sessions for the given targets, oldest first:
 // { [targetId]: [{ id, date, value, success, data, comment, staff_id, session_id }] }
@@ -76,7 +76,9 @@ export async function endSession(session, entries, targetsById) {
 export async function decideRecommendation(rec, accept, targetsById, me) {
   const target = targetsById[rec.target_id];
   if (accept && target && target.status === rec.from_status) {
-    await run(supabase.from("targets").update(statusPatch(rec.from_status, rec.to_status, todayStr())).eq("id", target.id));
+    // A target whose probe was all correct closes as [PROBE OUT] Mastered, without maintenance checks.
+    const probes = rec.to_status === "mastered" ? await run(supabase.from("probes").select("items").eq("target_id", target.id)) : [];
+    await run(supabase.from("targets").update(statusPatchFor(target, rec.to_status, todayStr(), probes.some(probePassed))).eq("id", target.id));
     // Binder rule: a failed maintenance check re-opens the target with a marked phase line.
     if (rec.kind === "maintenance_failed") await run(supabase.from("phase_lines").insert({ target_id: target.id, line_date: todayStr(), label: "RE-OPEN TARGET" }));
     const next = rec.kind === "mastered" && target.next_target_id ? targetsById[target.next_target_id] : null;

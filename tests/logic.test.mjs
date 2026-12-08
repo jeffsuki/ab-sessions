@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { canOpenClient, advanceMaintenance, startMaintenance, MAINT_STEPS, probeStatus, quarterOf, quarterRange, inQuarter, personalize, caregiverDue } from "../src/lib/logic.js";
+import { recordCounts, recordColumns, dataFromCounts, probePassed, statusPatchFor, targetStatusLabel, PROMPT_STYLE, canOpenClient, advanceMaintenance, startMaintenance, MAINT_STEPS, probeStatus, quarterOf, quarterRange, inQuarter, personalize, caregiverDue } from "../src/lib/logic.js";
 import { metric, meetsMasteryRule, recommendationFor, maintenanceDue, statusPatch, ageText, cumulativeMastered, emptyData, goalText, masteryProgress } from "../src/lib/logic.js";
 
 import { LocalFirst, readDraft } from "../src/lib/localFirst.js";
@@ -231,6 +231,29 @@ t("client access: assessment-only is supervisor-only; discharged needs a session
   assert.equal(canOpenClient(th, ac, []), true);
   const as = { id: "x1", role: "assessor" };      // assessor = supervisor access
   assert.equal(canOpenClient(as, ao), true); assert.equal(canOpenClient(as, dc, []), true);
+});
+
+t("session records: counts per column, rebuilt from edited counts, for every countable method", () => {
+  const pr = { method: "prompting", prompt_codes: [{ code: "FP" }, { code: "Id" }], config: { goal_code: "Id", min_count: 5 } };
+  assert.deepEqual(recordCounts(pr, { counts: { Id: 5, FP: 1 } }), { FP: 1, Id: 5 });
+  const d = dataFromCounts(pr, { counts: { Id: 5, FP: 1 }, seq: [] }, { Id: "6", FP: 0 });
+  assert.deepEqual(d.counts, { FP: 0, Id: 6 }); assert.equal(d.seq.length, 6); assert.equal(metric(pr, d).value, 6);
+  const tr = { method: "trial", config: { goal_pct: 80, min_trials: 10 } };
+  assert.deepEqual(recordCounts(tr, { trials: ["+", "+", "p", "-"] }), { "+": 2, P: 1, "-": 1 });
+  assert.equal(metric(tr, dataFromCounts(tr, {}, { "+": 9, "-": 1 })).value, 90);
+  assert.deepEqual(recordCounts({ method: "interval" }, { intervals: [true, false, null, true] }), { "+": 2, "-": 1 });
+  assert.equal(recordColumns({ method: "duration" }), null);
+});
+
+t("probe passed: mastering closes as [PROBE OUT] Mastered with no maintenance", () => {
+  const pass = { items: [{ label: "a", trials: [true, true, true] }] }, fail = { items: [{ label: "a", trials: [true, false, true] }] };
+  assert.equal(probePassed(pass), true); assert.equal(probePassed(fail), false); assert.equal(probePassed(null), false);
+  const p = statusPatchFor({ status: "in_acquisition" }, "mastered", "2026-12-08", true);
+  assert.deepEqual(p.maintenance, { enabled: false, probe_out: true });
+  assert.equal(targetStatusLabel({ status: "mastered", maintenance: p.maintenance }), "[PROBE OUT] Mastered");
+  const q = statusPatchFor({ status: "in_acquisition" }, "mastered", "2026-12-08", false);
+  assert.equal(q.maintenance.enabled, true); assert.equal(targetStatusLabel({ status: "mastered", maintenance: q.maintenance }), "Mastered");
+  assert.equal(PROMPT_STYLE.Id.color, "#6750A4"); assert.equal(PROMPT_STYLE.PP.shape, "triangle");
 });
 
 await Promise.all(pending);

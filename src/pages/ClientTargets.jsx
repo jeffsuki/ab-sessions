@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase, run } from "../supabase.js";
 import { useLoad, Loader, Modal, Field, StatusPill, Pill, go, useAction } from "../lib/ui.jsx";
 import { METHODS, STATUSES, STATUS_ORDER, goalText, metric, statusPatch, todayStr, fmtDate, isItem, maintenanceLabel, monthName,
-  probeItemPass, probeItemDone, probeStatus, PROMPT_HIERARCHIES } from "../lib/logic.js";
-import { loadHistory, syncPriorityTargets } from "../lib/data.js";
-import { chartSvg, targetChart } from "../lib/chart.js";
+  probeItemPass, probeItemDone, probeStatus, probePassed, statusPatchFor, PROMPT_HIERARCHIES } from "../lib/logic.js";
+import { syncPriorityTargets } from "../lib/data.js";
+import TargetPanel, { ProbePassedPrompt } from "./TargetPanel.jsx";
 import TargetEditor from "./TargetEditor.jsx";
 
 export function FromDatabank({ ctx, onClose, onDone, onPick, title = "Add targets from databank", action = "Add" }) {
@@ -89,8 +89,9 @@ function ProbeGoal({ target, probe, ctx, onClose, onDone }) {
   };
   const patch = row => run(supabase.from("targets").update(row).eq("id", target.id));
   const save = () => act(async () => { await store(); await onDone(); });
-  const pass = () => act(async () => { await store();
-    await patch({ status: "mastered", mastered_at: todayStr(), maintenance: { enabled: false, probe_out: true } }); await onDone(); });
+  const [ask, setAsk] = useState(false);
+  const pass = () => act(async () => { await store(); setAsk(true); });
+  if (ask) return <ProbePassedPrompt target={target} onClose={onDone} onDone={onDone} />;
   const teach = () => act(async () => {
     await store();
     if (items.length === 1) await patch(statusPatch(target.status, "in_acquisition", todayStr()));
@@ -121,91 +122,17 @@ function ProbeGoal({ target, probe, ctx, onClose, onDone }) {
         <button type="button" className="btn" style={{ marginBottom: 12 }} onClick={addItems}>Add</button>
       </div>
       <div className="row" style={{ marginTop: 6 }}>
-        {st === "probe_out" && <button className="btn primary" disabled={busy} onClick={pass}>Done: already mastered</button>}
+        {st === "probe_out" && <button className="btn primary" disabled={busy} onClick={pass}>Save probe</button>}
         {done && failing.length > 0 && <button className="btn primary" disabled={busy} onClick={teach}>Start teaching{items.length > 1 ? ` (${failing.length} item)` : ""}</button>}
         {st !== "probe_out" && <button className="btn" disabled={busy} onClick={save}>Save, continue later</button>}
-        <span className="small muted">{st === "probe_out" ? "All correct: the program is complete, not taught and with no maintenance." : done ? "Items already mastered are skipped; the rest go straight to In acquisition." : "Fill in all three trials for each item."}</span>
+        <span className="small muted">{st === "probe_out" ? "All correct. After saving you are asked whether to change the status to mastered." : done ? "Items already mastered are skipped; the rest go straight to In acquisition." : "Fill in all three trials for each item."}</span>
       </div>
     </Modal>
   );
 }
 
-function TargetDetail({ target, ctx }) {
-  const state = useLoad(async () => {
-    const [hist, lines] = await Promise.all([loadHistory([target.id]), run(supabase.from("phase_lines").select("*").eq("target_id", target.id).order("line_date"))]);
-    return { entries: hist[target.id] || [], lines };
-  }, [target.id]);
-  const [editing, setEditing] = useState(false);
-  const [phase, setPhase] = useState(null);
-  const { error, act } = useAction();
-  const cur = ctx.curricula.find(c => c.id === target.curriculum_id);
-  const staff = Object.fromEntries(ctx.staff.map(s => [s.id, s.full_name]));
-  const setStatus = to => act(async () => { await run(supabase.from("targets").update(statusPatch(target.status, to, todayStr())).eq("id", target.id)); await ctx.reload(); });
-  const remove = () => { if (window.confirm(`Delete the target "${target.title}" with all its data?`)) act(async () => { await run(supabase.from("targets").delete().eq("id", target.id)); go(`/clients/${ctx.client.id}/program`); await ctx.reload(); }); };
-  const next = ctx.targets.find(t => t.id === target.next_target_id);
-
-  return (
-    <>
-      <a className="small" onClick={() => go(`/clients/${ctx.client.id}/program`)}>Back to all programs</a>
-      <div className="card" style={{ marginTop: 8 }}>
-        <div className="row spread">
-          <div><div className="row small muted" style={{ gap: 6 }}><span className="cdot" style={{ background: cur?.color || "#C3CCD8" }} />{cur?.name || "No curriculum"}, {METHODS[target.method]}</div><h1>{target.title}</h1></div>
-          <div className="row"><StatusPill status={target.status} /><button className="btn sm" onClick={() => setEditing(true)}>Edit</button><button className="btn sm danger" onClick={remove}>Delete</button></div>
-        </div>
-        <div className="bar" />
-        {error && <div className="err">{error}</div>}
-        <div className="grid2">
-          <div><div className="small muted">Clinical description</div>{target.clinical_description || "-"}</div>
-          <div><div className="small muted">Simplified description</div>{target.simplified_description || "-"}</div>
-          <div><div className="small muted">Goal &amp; success metric</div><b>{goalText(target)}</b></div>
-          <div><div className="small muted">Mastery recommendations</div>{target.rec_rule === "off" ? "Inactive" : `${target.rec_count} successful sessions ${target.rec_rule === "consecutive" ? "in a row" : "(total)"}`}</div>
-          <div><div className="small muted">Maintenance</div>{target.status !== "mastered" ? "Start after mastered" : `${maintenanceLabel(target.maintenance)}${target.maintenance?.next_due ? `, next check ${fmtDate(target.maintenance.next_due)}` : ""}`}</div>
-          <div><div className="small muted">Prompt hierarchy</div>{target.prompt_hierarchy || "-"}</div>
-          <div><div className="small muted">Expected completion</div>{monthName(target.expected_month) || "-"}</div>
-          <div><div className="small muted">Next target</div>{next ? next.title : "-"}</div>
-        </div>
-        <div className="row small muted" style={{ marginTop: 12 }}>
-          <span>Introduced: {fmtDate(target.introduced_at)}</span><span>Paused: {fmtDate(target.paused_at)}</span><span>Reintroduced: {fmtDate(target.reintroduced_at)}</span>
-          <span>Mastered: {fmtDate(target.mastered_at)}</span><span>Discontinued: {fmtDate(target.discontinued_at)}</span>
-        </div>
-        <div className="row" style={{ marginTop: 12 }}>
-          <span className="small muted">Change status:</span>
-          {Object.keys(STATUSES).filter(s => s !== target.status).map(s => <button key={s} className="btn sm" onClick={() => setStatus(s)}>{STATUSES[s].label}</button>)}
-        </div>
-      </div>
-
-      <Loader state={state}>{({ entries, lines }) => (<>
-        <div className="card">
-          <div className="row spread"><h2>Progress</h2><button className="btn sm" onClick={() => setPhase({ line_date: todayStr(), label: "" })}>+ Phase line</button></div>
-          <div className="chart" dangerouslySetInnerHTML={{ __html: chartSvg(targetChart(target, entries, lines)) }} />
-          {lines.length > 0 && <div className="row small" style={{ marginTop: 8 }}>{lines.map(l => (
-            <Pill key={l.id}>{fmtDate(l.line_date)} · {l.label} <a onClick={() => act(async () => { await run(supabase.from("phase_lines").delete().eq("id", l.id)); await state.reload(); })}>×</a></Pill>))}</div>}
-        </div>
-        <div className="card">
-          <h2>Session records ({entries.length})</h2>
-          {entries.length ? <table className="t">
-            <thead><tr><th>Date</th><th>Result</th><th>Goal</th><th>Recorded by</th><th>Comments</th></tr></thead>
-            <tbody>{[...entries].reverse().map(e => (
-              <tr key={e.id}><td>{fmtDate(e.date)}</td><td>{metric(target, e.data).display}</td>
-                <td>{e.success ? <Pill color="#3F7613" bg="#EDF7DF">Met</Pill> : <Pill color="#A2540A" bg="#FDEBD8">Not yet</Pill>}</td>
-                <td>{staff[e.staff_id] || "-"}</td><td className="muted">{e.comment || "-"}</td></tr>
-            ))}</tbody></table> : <div className="muted">No session has recorded this target yet.</div>}
-        </div>
-        {phase && <Modal title="Phase line" onClose={() => setPhase(null)}>
-          <form onSubmit={e => { e.preventDefault(); act(async () => { await run(supabase.from("phase_lines").insert({ target_id: target.id, ...phase })); setPhase(null); await state.reload(); }); }}>
-            <Field label="Date"><input type="date" required value={phase.line_date} onChange={e => setPhase({ ...phase, line_date: e.target.value })} /></Field>
-            <Field label="Label (e.g. Prompt change, Therapist change)"><input required value={phase.label} onChange={e => setPhase({ ...phase, label: e.target.value })} /></Field>
-            <button className="btn primary">Save</button>
-          </form></Modal>}
-      </>)}</Loader>
-      {editing && <TargetEditor mode="client" initial={target} clientId={ctx.client.id} curricula={ctx.curricula} prompts={ctx.prompts} siblings={ctx.targets}
-        onClose={() => setEditing(false)} onSaved={() => { setEditing(false); ctx.reload(); }} />}
-    </>
-  );
-}
-
 // A grouped target: one teaching goal split into items that are recorded and mastered one by one.
-function GroupDetail({ group, ctx }) {
+function GroupDetail({ group, ctx, inline }) {
   const [item, setItem] = useState("");
   const { error, act } = useAction();
   const cur = ctx.curricula.find(c => c.id === group.curriculum_id);
@@ -214,43 +141,32 @@ function GroupDetail({ group, ctx }) {
   const add = e => { e.preventDefault(); const names = [...new Set(item.split(",").map(x => x.trim()).filter(Boolean))]; if (!names.length) return;
     act(async () => { await run(supabase.from("targets").insert(names.map(n => ({ ...shared, title: n, group_id: group.id, status: "pending" })))); setItem(""); await ctx.reload(); }); };
   const setAll = (from, to) => act(async () => { for (const k of kids.filter(x => x.status === from)) await run(supabase.from("targets").update(statusPatch(from, to, todayStr())).eq("id", k.id)); await ctx.reload(); });
-  const remove = () => { if (window.confirm(`Delete the group "${group.title}" with its ${kids.length} items and all their data?`)) act(async () => { await run(supabase.from("targets").delete().eq("id", group.id)); go(`/clients/${ctx.client.id}/program`); await ctx.reload(); }); };
+  const remove = () => { if (window.confirm(`Delete the group "${group.title}" with its ${kids.length} items and all their data?`)) act(async () => { await run(supabase.from("targets").delete().eq("id", group.id)); await ctx.reload(); }); };
   const count = s => kids.filter(k => k.status === s).length;
   return (
-    <>
-      <a className="small" onClick={() => go(`/clients/${ctx.client.id}/program`)}>Back to all programs</a>
-      <div className="card" style={{ marginTop: 8 }}>
-        <div className="row spread">
-          <div><div className="row small muted" style={{ gap: 6 }}><span className="cdot" style={{ background: cur?.color || "#C3CCD8" }} />{cur?.name || "No curriculum"}, grup target, {METHODS[group.method]}</div><h1>{group.title}</h1></div>
-          <button className="btn sm danger" onClick={remove}>Delete group</button>
-        </div>
+    <div className="tpanel" onClick={e => e.stopPropagation()}>
+      <section>
+        <div className="row spread"><h3>Group, {METHODS[group.method]}</h3><button className="btn sm danger" onClick={remove}>Delete group</button></div>
         {error && <div className="err" style={{ marginTop: 10 }}>{error}</div>}
         <p className="small muted">Criteria for each item: {goalText(group)}. {group.simplified_description}</p>
         <div className="row small muted"><span>{kids.length} item</span><span>{count("in_acquisition")} in acquisition</span><span>{count("pending")} pending</span><span>{count("mastered")} mastered</span></div>
-        <div className="row" style={{ marginTop: 12 }}>
-          {count("pending") > 0 && <button className="btn sm" onClick={() => setAll("pending", "in_acquisition")}>Start teaching all pending</button>}
-        </div>
-      </div>
-      <div className="card">
-        <h2>Item</h2>
-        <div className="list">{kids.map(k => (
-          <div key={k.id} className="item click" onClick={() => go(`/clients/${ctx.client.id}/program/${k.id}`)}>
-            <div className="grow"><b>{k.title}</b><div className="small muted">{k.mastered_at ? `Mastered ${fmtDate(k.mastered_at)}` : k.introduced_at ? `Taught since ${fmtDate(k.introduced_at)}` : "Not taught yet"}</div></div>
-            <StatusPill status={k.status} />
-          </div>))}</div>
+        {count("pending") > 0 && <div className="row" style={{ marginTop: 12 }}><button className="btn sm" onClick={() => setAll("pending", "in_acquisition")}>Start teaching all pending</button></div>}
         <form className="row" style={{ marginTop: 12 }} onSubmit={add}>
           <input className="input grow" style={{ margin: 0 }} placeholder="Add items, separated by commas" value={item} onChange={e => setItem(e.target.value)} />
           <button className="btn primary">Add item</button>
         </form>
-      </div>
-    </>
+        <p className="small muted" style={{ marginBottom: 0 }}>Click an item in the list to open its details, graph and session records.</p>
+      </section>
+    </div>
   );
 }
+
+const Caret = ({ on }) => <span className={"caret" + (on ? " on" : "")} aria-hidden="true">›</span>;
 
 export default function ClientTargets({ ctx, sub }) {
   const [adding, setAdding] = useState(false);
   const [bank, setBank] = useState(false);
-  const [filter, setFilter] = useState("open");      // completed programs stay out of the working list
+  const [filter, setFilter] = useState(() => { const t = sub && ctx.targets.find(x => x.id === sub); return t && t.kind !== "group" && !["in_acquisition", "pending", "paused"].includes(t.status) ? "all" : "open"; });      // completed programs stay out of the working list
   const [q, setQ] = useState("");
   // Rows come from the published priority program; nothing is typed twice.
   const pri = useLoad(async () => {
@@ -260,8 +176,12 @@ export default function ClientTargets({ ctx, sub }) {
   const [probing, setProbing] = useState(null);
   const { error: beginError, act: beginAct } = useAction();
   const beginAll = list => beginAct(async () => { for (const t of list) await run(supabase.from("targets").update(statusPatch(t.status, "in_acquisition", todayStr())).eq("id", t.id)); await ctx.reload(); });
-  const target = sub && ctx.targets.find(t => t.id === sub);
-  if (target) return target.kind === "group" ? <GroupDetail key={target.id} group={target} ctx={ctx} /> : <TargetDetail key={target.id} target={target} ctx={ctx} />;
+  // A row opens in place: details, graph, then session records. A link to one target arrives with that row already open.
+  const linked = sub && ctx.targets.find(t => t.id === sub);
+  const [open, setOpen] = useState(linked ? sub : null);
+  const [asking, setAsking] = useState(null);
+  const toggle = id => setOpen(open === id ? null : id);
+  useEffect(() => { if (linked) document.getElementById(`t-${sub}`)?.scrollIntoView({ block: "start" }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const cur = Object.fromEntries(ctx.curricula.map(c => [c.id, c]));
   const hasPriority = ctx.targets.some(t => t.priority_item_id);
   const probeOf = t => (pri.data?.probes || []).find(p => p.target_id === t.id);
@@ -269,10 +189,13 @@ export default function ClientTargets({ ctx, sub }) {
   const save = (t, patch) => beginAct(async () => { await run(supabase.from("targets").update(patch).eq("id", t.id)); await ctx.reload(); });
   const stop = e => e.stopPropagation();
   // The mark that decides whether a program runs in the next session.
+  const passed = t => probePassed(probeOf(t));
+  // Small red reminder: the probe was all correct but the target has not been closed as mastered.
+  const Alert = ({ t }) => passed(t) && t.status !== "mastered" ? <button className="palert" title="The probe was successful. Click to change the status to mastered." onClick={e => { e.stopPropagation(); setAsking(t); }}>Probe passed</button> : null;
   const Mark = ({ t }) => !["pending", "in_acquisition"].includes(t.status)
-    ? (t.maintenance?.probe_out ? <Pill color="#3F7613" bg="#EDF7DF">PROBE-OUT</Pill> : <StatusPill status={t.status} />)
+    ? <StatusPill status={t.status} target={t} />
     : <select className={"cellin mark " + t.status} aria-label={`Status ${t.title}`} value={t.status} onClick={stop}
-        onChange={e => save(t, statusPatch(t.status, e.target.value, todayStr()))}><option value="pending">Pending</option><option value="in_acquisition">In acquisition</option></select>;
+        onChange={e => save(t, statusPatchFor(t, e.target.value, todayStr(), passed(t)))}><option value="pending">Pending</option><option value="in_acquisition">In acquisition</option><option value="mastered">{passed(t) ? "[PROBE OUT] Mastered" : "Mastered"}</option></select>;
   // Binder columns, filled in by the therapist.
   const Plan = ({ t }) => { const late = t.expected_month && !t.mastered_at && t.expected_month.slice(0, 7) < todayStr().slice(0, 7); return (
     <div className="plan" onClick={stop}>
@@ -308,9 +231,10 @@ export default function ClientTargets({ ctx, sub }) {
         <button className="btn" onClick={() => setBank(true)}>Add from databank</button>
         <button className="btn primary" onClick={() => setAdding(true)}>Add target</button>
       </div>
+      {asking && <ProbePassedPrompt target={asking} onClose={() => setAsking(null)} onDone={async () => { setAsking(null); await ctx.reload(); }} />}
       {probing && <ProbeGoal target={probing} probe={probeOf(probing)} ctx={ctx} onClose={() => setProbing(null)}
         onDone={async () => { setProbing(null); await pri.reload(); await ctx.reload(); }} />}
-      <p className="small muted" style={{ marginTop: 0 }}>Programs from the priority program arrive automatically as Pending. Probe first; mark In acquisition to include a program in the next session. Fill in Prompt hierarchy, Expected completion and Notes on each row.</p>
+      <p className="small muted" style={{ marginTop: 0 }}>Programs from the priority program arrive automatically as Pending. Probe first; mark In acquisition to include a program in the next session. Click a row to open its details, graph and session records. Fill in Prompt hierarchy, Expected completion and Notes on each row.</p>
       <div className="chips">
         <button className={"chip" + (filter === "open" ? " on" : "")} onClick={() => setFilter("open")}>Running and pending ({real.filter(t => OPEN.includes(t.status)).length})</button>
         <button className={"chip" + (filter === "all" ? " on" : "")} onClick={() => setFilter("all")}>All, including completed ({real.length})</button>
@@ -323,25 +247,29 @@ export default function ClientTargets({ ctx, sub }) {
             const all = kids(t), shown = all.filter(k => match(k) || t.title.toLowerCase().includes(text)).sort(byStatus), waiting = all.filter(k => k.status === "pending");
             return (
               <div key={t.id} className="tgroup">
-                <div className="item click prow" onClick={() => go(`/clients/${ctx.client.id}/program/${t.id}`)}>
-                  <div className="grow"><b>{t.title}</b>{hasPriority && !t.priority_item_id && <> <Pill color="#A2540A" bg="#FDEBD8">Outside priority</Pill></>}<div className="small muted">Group, {all.length} item, {all.filter(k => k.status === "mastered").length} mastered. {METHODS[t.method]}. {goalText(t)}</div></div>
+                <div id={`t-${t.id}`} className={"item click prow" + (open === t.id ? " open" : "")} aria-expanded={open === t.id} onClick={() => toggle(t.id)}>
+                  <div className="grow"><b><Caret on={open === t.id} />{t.title}</b>{hasPriority && !t.priority_item_id && <> <Pill color="#A2540A" bg="#FDEBD8">Outside priority</Pill></>}<div className="small muted">Group, {all.length} item, {all.filter(k => k.status === "mastered").length} mastered. {METHODS[t.method]}. {goalText(t)}</div></div>
                   <Plan t={t} />
                   {waiting.length > 0 && <button className="btn sm" onClick={e => { e.stopPropagation(); beginAll(waiting); }}>Start teaching all</button>}
                 </div>
-                {shown.map(k => (
-                  <div key={k.id} className="item click sub" onClick={() => go(`/clients/${ctx.client.id}/program/${k.id}`)}>
-                    <div className="grow"><b>{k.title}</b></div>
-                    <Mark t={k} />
-                  </div>))}
+                {open === t.id && <GroupDetail group={t} ctx={ctx} />}
+                {shown.map(k => (<div key={k.id}>
+                  <div id={`t-${k.id}`} className={"item click sub" + (open === k.id ? " open" : "")} aria-expanded={open === k.id} onClick={() => toggle(k.id)}>
+                    <div className="grow"><b><Caret on={open === k.id} />{k.title}</b></div>
+                    <Alert t={k} /><Mark t={k} />
+                  </div>
+                  {open === k.id && <TargetPanel target={k} ctx={ctx} passed={passed(k)} />}</div>))}
               </div>);
           })() : (
-            <div key={t.id} className="item click prow" onClick={() => go(`/clients/${ctx.client.id}/program/${t.id}`)}>
-              <div className="grow"><b>{t.title}</b>{hasPriority && !t.priority_item_id && <> <Pill color="#A2540A" bg="#FDEBD8">Outside priority</Pill></>}
+            <div key={t.id} className="trow">
+            <div id={`t-${t.id}`} className={"item click prow" + (open === t.id ? " open" : "")} aria-expanded={open === t.id} onClick={() => toggle(t.id)}>
+              <div className="grow"><b><Caret on={open === t.id} />{t.title}</b>{hasPriority && !t.priority_item_id && <> <Pill color="#A2540A" bg="#FDEBD8">Outside priority</Pill></>}
                 {t.simplified_description && <div className="small">{t.simplified_description}</div>}<div className="small muted">{METHODS[t.method]}. {goalText(t)}</div></div>
               <Plan t={t} />
-              {t.status === "pending" && <button className="btn sm" onClick={e => { e.stopPropagation(); setProbing(t); }}>{probeOf(t) ? "Continue probe" : "Probe"}</button>}
-              <Mark t={t} />
-            </div>))}</div>
+              {t.status === "pending" && !passed(t) && <button className="btn sm" onClick={e => { e.stopPropagation(); setProbing(t); }}>{probeOf(t) ? "Continue probe" : "Probe"}</button>}
+              <Alert t={t} /><Mark t={t} />
+            </div>
+            {open === t.id && <TargetPanel target={t} ctx={ctx} passed={passed(t)} />}</div>))}</div>
         </div>
       )) : <div className="card muted" style={{ marginTop: 14 }}>{ctx.targets.length ? "No matching programs." : "No programs yet. Add a new target or take one from the databank."}</div>}
       {adding && <TargetEditor mode="client" clientId={ctx.client.id} curricula={ctx.curricula} prompts={ctx.prompts} siblings={ctx.targets}

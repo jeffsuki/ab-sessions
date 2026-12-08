@@ -1,8 +1,21 @@
 // Dependency-free line chart rendered to an SVG string, so the same drawing is
 // used on screen and (rasterised to PNG) inside the Word report.
+import { recordColumns, recordCounts, promptStyle } from "./logic.js";
 const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-// series: [{ name, color, points: [{ x, y }] }]  x = category label (date)
+// A data point drawn in the series' own shape (square, triangle, circle, diamond); light = pale fill with a coloured outline.
+export function markSvg(s, x, y, r = 4.5) {
+  const fill = s.light ? `fill="${s.color}" fill-opacity=".3" stroke="${s.color}" stroke-width="1.5"` : `fill="${s.color}"`;
+  const f = n => Math.round(n * 10) / 10;
+  switch (s.shape) {
+    case "square": return `<rect x="${f(x - r)}" y="${f(y - r)}" width="${f(r * 2)}" height="${f(r * 2)}" rx="1" ${fill}/>`;
+    case "triangle": return `<path d="M${f(x)} ${f(y - r * 1.15)}L${f(x + r * 1.15)} ${f(y + r)}L${f(x - r * 1.15)} ${f(y + r)}Z" ${fill}/>`;
+    case "diamond": return `<path d="M${f(x)} ${f(y - r * 1.25)}L${f(x + r * 1.25)} ${f(y)}L${f(x)} ${f(y + r * 1.25)}L${f(x - r * 1.25)} ${f(y)}Z" ${fill}/>`;
+    default: return `<circle cx="${f(x)}" cy="${f(y)}" r="${r}" ${fill}/>`;
+  }
+}
+
+// series: [{ name, color, shape?, light?, points: [{ x, y }] }]  x = category label (date)
 // phaseLines: [{ x, label }]   goal: number | null
 export function chartSvg({ series, phaseLines = [], goal = null, yLabel = "", width = 760, height = 300 }) {
   const xs = [...new Set(series.flatMap(s => s.points.map(p => p.x)).concat(phaseLines.map(p => p.x)))].sort();
@@ -37,12 +50,12 @@ export function chartSvg({ series, phaseLines = [], goal = null, yLabel = "", wi
   series.forEach(s => {
     const pts = [...s.points].sort((a, b) => (a.x < b.x ? -1 : 1));
     if (pts.length > 1) o += `<polyline fill="none" stroke="${s.color}" stroke-width="2" points="${pts.map(p => `${X(p.x)},${Y(p.y)}`).join(" ")}"/>`;
-    pts.forEach(p => { o += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="3.5" fill="${s.color}"/>`; });
+    pts.forEach(p => { o += markSvg(s, X(p.x), Y(p.y), 4.5); });
   });
   if (series.length > 1) {
     let lx = pad.l;
     series.forEach(s => {
-      o += `<rect x="${lx}" y="${height - 14}" width="10" height="10" rx="2" fill="${s.color}"/><text x="${lx + 14}" y="${height - 5}" font-size="11" fill="#14293D" ${font}>${esc(s.name)}</text>`;
+      o += `${markSvg(s, lx + 5, height - 9, 5)}<text x="${lx + 14}" y="${height - 5}" font-size="11" fill="#14293D" ${font}>${esc(s.name)}</text>`;
       lx += 26 + String(s.name).length * 6.5;
     });
   }
@@ -52,14 +65,19 @@ export function chartSvg({ series, phaseLines = [], goal = null, yLabel = "", wi
 
 // Build chart input for one target from its recorded entries
 // (each: { date, value, data }), oldest first.
-export function targetChart(target, entries, phaseLines = []) {
+// opts.mode "frequency" | "percentage" (per column), opts.only = one column code. Without opts the headline metric is drawn.
+export function targetChart(target, entries, phaseLines = [], opts = {}) {
   const cfg = target.config || {};
   const lines = phaseLines.map(p => ({ x: p.line_date, label: p.label }));
-  if (target.method === "prompting") {
-    const codes = (target.prompt_codes || []);
+  const cols = recordColumns(target);
+  if (cols && (target.method === "prompting" || opts.mode)) {
+    const pct = opts.mode === "percentage";
+    const rows = entries.map(e => { const c = recordCounts(target, e.data) || {}; return { x: e.date, c, total: Object.values(c).reduce((a, b) => a + b, 0) }; });
     return {
-      series: codes.map(c => ({ name: c.code, color: c.color, points: entries.map(e => ({ x: e.date, y: Number(e.data?.counts?.[c.code]) || 0 })) })),
-      goal: Number(cfg.min_count) || null, phaseLines: lines, yLabel: "Count per session",
+      series: cols.filter(c => !opts.only || c.code === opts.only).map(c => { const st = promptStyle(c.code, c.color); return { name: c.code === "+" || c.code === "-" || c.code === "P" ? c.name : c.code, color: st.color === "#E4E4E4" ? "#BDBDBD" : st.color, shape: st.shape, light: st.light,
+        points: rows.map(r => ({ x: r.x, y: pct ? (r.total ? Math.round((r.c[c.code] || 0) / r.total * 1000) / 10 : 0) : r.c[c.code] || 0 })) }; }),
+      goal: pct ? (target.method === "prompting" ? null : Number(cfg.goal_pct) || null) : target.method === "prompting" ? Number(cfg.min_count) || null : null,
+      phaseLines: lines, yLabel: pct ? "Percentage" : "Frequency",
     };
   }
   const goal = { trial: cfg.goal_pct, percentage: cfg.goal_pct, interval: cfg.goal_pct, frequency: cfg.goal_count, duration: cfg.goal_seconds, latency: cfg.goal_seconds }[target.method];

@@ -316,3 +316,64 @@ export function caregiverDue(dateAdmitted, lastTraining, today) {
   if (!base) return { due: true, every, isNew: false };
   return { due: addDays(base, every) <= today, every, isNew: !!isNew, next: addDays(base, every) };
 }
+
+// ── Prompt symbols, the same colours and shapes Blüm uses ──────────────────────
+// light = pale fill with a coloured outline (Gesture, Verbal, Visual).
+export const PROMPT_STYLE = {
+  FP: { color: "#FF4447", shape: "square" }, PP: { color: "#F4D430", shape: "triangle" }, M: { color: "#2AB1A8", shape: "circle" },
+  G: { color: "#FF4447", shape: "square", light: true }, Ve: { color: "#F4D430", shape: "triangle", light: true }, Vi: { color: "#2AB1A8", shape: "circle", light: true },
+  Ic: { color: "#E4E4E4", shape: "square", ink: "#4A5568" }, Id: { color: "#6750A4", shape: "diamond" },
+  "+": { color: "#2AB1A8", shape: "circle" }, "-": { color: "#E4E4E4", shape: "square", ink: "#4A5568" }, P: { color: "#F4D430", shape: "triangle" },
+};
+export const promptStyle = (code, fallback) => PROMPT_STYLE[code] || { color: fallback || "#8896A8", shape: "circle" };
+// Colour of a filled cell or button for a code, and the text colour that reads on it.
+export const promptFill = (code, fallback) => { const p = promptStyle(code, fallback); return { bg: p.light ? p.color + "55" : p.color, ink: p.ink || (p.light || p.shape === "triangle" ? "#3A3320" : "#fff"), line: p.color }; };
+
+// One session record as countable columns, so every method can be shown as a frequency or a percentage.
+// Returns [{ code, name, n }] or null for methods that are a single measurement (frequency, duration, latency).
+export function recordColumns(target) {
+  switch (target.method) {
+    case "prompting": return (target.prompt_codes || []).map(p => ({ code: p.code, name: p.name, color: p.color }));
+    case "trial": return [{ code: "+", name: "Correct" }, { code: "P", name: "With prompt" }, { code: "-", name: "Incorrect" }];
+    case "percentage": case "probe": return [{ code: "+", name: "Correct" }, { code: "-", name: "Incorrect" }];
+    case "interval": return [{ code: "+", name: "Occurred" }, { code: "-", name: "Did not occur" }];
+    default: return null;
+  }
+}
+export function recordCounts(target, data) {
+  const d = data || {};
+  if (d.mode === "maintenance") { const p = (d.probes || []); return { "+": p.filter(v => v === true).length, "-": p.filter(v => v === false).length }; }
+  switch (target.method) {
+    case "prompting": return Object.fromEntries((target.prompt_codes || []).map(p => [p.code, Number(d.counts?.[p.code]) || 0]));
+    case "trial": { const t = d.trials || []; return { "+": t.filter(x => x === "+").length, P: t.filter(x => x === "p").length, "-": t.filter(x => x === "-").length }; }
+    case "percentage": return { "+": Number(d.correct) || 0, "-": Number(d.incorrect) || 0 };
+    case "probe": return { "+": d.result === "yes" ? 1 : 0, "-": d.result === "no" ? 1 : 0 };
+    case "interval": { const iv = (d.intervals || []).filter(v => v !== null && v !== undefined); return { "+": iv.filter(Boolean).length, "-": iv.filter(v => !v).length }; }
+    default: return null;
+  }
+}
+// The reverse: rebuild an entry's data from edited counts (used when a session record is corrected afterwards).
+export function dataFromCounts(target, data, counts) {
+  const d = data || {}, n = k => Math.max(0, Math.round(Number(counts[k]) || 0));
+  if (d.mode === "maintenance") return { ...d, probes: [...Array(n("+")).fill(true), ...Array(n("-")).fill(false)].slice(0, MAINT_PROBES) };
+  switch (target.method) {
+    case "prompting": { const c = Object.fromEntries((target.prompt_codes || []).map(p => [p.code, n(p.code)])); return { ...d, counts: c, seq: Object.entries(c).flatMap(([k, v]) => Array(v).fill(k)) }; }
+    case "trial": return { ...d, trials: [...Array(n("+")).fill("+"), ...Array(n("P")).fill("p"), ...Array(n("-")).fill("-")] };
+    case "percentage": return { ...d, correct: n("+"), incorrect: n("-"), seq: [...Array(n("+")).fill("correct"), ...Array(n("-")).fill("incorrect")] };
+    case "probe": return { ...d, result: n("+") ? "yes" : n("-") ? "no" : null };
+    case "interval": return { ...d, intervals: [...Array(n("+")).fill(true), ...Array(n("-")).fill(false)] };
+    default: return d;
+  }
+}
+
+// ── Probe passed ───────────────────────────────────────────────────────────────
+// A target whose probe was all correct can be closed as "[PROBE OUT] Mastered": no teaching, no maintenance checks.
+export const probePassed = probe => !!probe && probeStatus(probe.items) === "probe_out";
+export const isProbeOut = t => t?.status === "mastered" && !!t.maintenance?.probe_out;
+export const targetStatusLabel = t => (isProbeOut(t) ? "[PROBE OUT] Mastered" : STATUSES[t.status]?.label || t.status);
+// statusPatch, aware of a passed probe.
+export function statusPatchFor(target, to, today, passed) {
+  const p = statusPatch(target.status, to, today);
+  if (to === "mastered" && passed) { p.maintenance = { enabled: false, probe_out: true }; }
+  return p;
+}

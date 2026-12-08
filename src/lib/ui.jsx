@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { STATUSES } from "./logic.js";
+import { STATUSES, targetStatusLabel, promptStyle } from "./logic.js";
 
 export const go = path => { window.location.hash = path; };
 
@@ -52,9 +52,17 @@ export function Modal({ title, onClose, children, wide }) {
   );
 }
 
-export function StatusPill({ status }) {
+export function StatusPill({ status, target }) {
   const s = STATUSES[status] || { label: status, color: "#718096", bg: "#EDF2F7" };
-  return <span className="pill st" style={{ "--d": s.color }}>{s.label}</span>;
+  return <span className="pill st" style={{ "--d": s.color }}>{target ? targetStatusLabel(target) : s.label}</span>;
+}
+
+// The symbol of a prompt code, in Blüm's colours and shapes.
+export function Shape({ code, color, size = 14 }) {
+  const p = promptStyle(code, color), a = p.light ? { fill: p.color, fillOpacity: 0.3, stroke: p.color, strokeWidth: 1.6 } : { fill: p.color };
+  return (<svg viewBox="0 0 16 16" width={size} height={size} aria-hidden="true" style={{ flex: "none" }}>
+    {p.shape === "square" ? <rect x="2" y="2" width="12" height="12" rx="1.5" {...a} /> : p.shape === "triangle" ? <path d="M8 1.8L14.6 13.6H1.4Z" strokeLinejoin="round" {...a} />
+      : p.shape === "diamond" ? <path d="M8 1L15 8L8 15L1 8Z" strokeLinejoin="round" {...a} /> : <circle cx="8" cy="8" r="6.2" {...a} />}</svg>);
 }
 
 export function Pill({ children, color = "#1E75BC", bg = "#EBF4FB" }) {

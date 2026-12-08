@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { draftKey, readDraft, writeDraft, removeDraft } from "../lib/localFirst.js";
 import { supabase, run } from "../supabase.js";
-import { useLoad, Loader, Modal, Field, StatusPill, go, useAction } from "../lib/ui.jsx";
-import { METHODS, metric, goalText, fmtSeconds, fmtDate, MAINT_PROBES, maintenanceLabel } from "../lib/logic.js";
+import { useLoad, Loader, Modal, Field, StatusPill, Shape, go, useAction } from "../lib/ui.jsx";
+import { ProbePassedPrompt } from "./TargetPanel.jsx";
+import { METHODS, metric, goalText, fmtSeconds, fmtDate, MAINT_PROBES, maintenanceLabel, promptFill, promptStyle, probePassed, targetStatusLabel } from "../lib/logic.js";
 import { endSession } from "../lib/data.js";
 
 // `start` lives in the session screen so a running timer survives switching targets.
@@ -50,15 +51,15 @@ function Recorder({ target, data, set, ro, timer, setTimer }) {
   switch (target.method) {
     case "prompting": {
       const codes = target.prompt_codes || [];
-      const color = Object.fromEntries(codes.map(p => [p.code, p.color]));
+      const color = Object.fromEntries(codes.map(p => [p.code, promptStyle(p.code, p.color).color === "#E4E4E4" ? "#9AA5B1" : promptStyle(p.code, p.color).color]));
       const seq = d.seq || [];
       const n = code => Number(d.counts?.[code]) || 0;
       const tap = code => set({ ...d, counts: { ...d.counts, [code]: n(code) + 1 }, seq: [...seq, code] });
       const undo = () => { const code = seq.at(-1); set({ ...d, counts: { ...d.counts, [code]: Math.max(0, n(code) - 1) }, seq: seq.slice(0, -1) }); };
       return (<>
         <div className="ladder">{codes.map(p => (
-          <button key={p.code} className="rung" style={{ "--c": p.color }} disabled={ro} onClick={() => tap(p.code)} aria-label={`${p.name}, ${n(p.code)}`}>
-            <span className="rung-code">{p.code}</span><span className="rung-name">{p.name}</span><span className="rung-n">{n(p.code)}</span>
+          <button key={p.code} className="rung" style={{ "--c": promptStyle(p.code, p.color).color }} disabled={ro} onClick={() => tap(p.code)} aria-label={`${p.name}, ${n(p.code)}`}>
+            <Shape code={p.code} color={p.color} size={18} /><span className="rung-code">{p.code}</span><span className="rung-name">{p.name}</span><span className="rung-n">{n(p.code)}</span>
           </button>))}</div>
         <Tape ro={ro} items={seq.map(c => ({ label: c, color: color[c] || "#8896A8" }))} onUndo={undo} empty="Tap the row for the prompt given on each trial." />
       </>);
@@ -140,7 +141,7 @@ function tilesFor(target, d = {}) {
     case "prompting": {
       const seq = d.seq || [];
       return (target.prompt_codes || []).map(p => ({
-        key: p.code, label: p.code, name: p.name, color: p.color, count: n(d.counts?.[p.code]),
+        key: p.code, label: p.code, name: p.name, color: promptStyle(p.code, p.color).color, code: p.code, count: n(d.counts?.[p.code]),
         inc: () => ({ ...d, counts: { ...d.counts, [p.code]: n(d.counts?.[p.code]) + 1 }, seq: [...seq, p.code] }),
         dec: () => { const i = seq.lastIndexOf(p.code); return { ...d, counts: { ...d.counts, [p.code]: Math.max(0, n(d.counts?.[p.code]) - 1) }, seq: i < 0 ? seq : seq.filter((_, j) => j !== i) }; },
       }));
@@ -186,14 +187,15 @@ const IcoNote = () => <svg viewBox="0 0 20 20" width="18" height="18" fill="none
 export default function SessionBoard({ sessionId, me }) {
   const state = useLoad(async () => {
     const session = await run(supabase.from("sessions").select("*").eq("id", sessionId).single());
-    const [client, targets, entries, codes, curricula] = await Promise.all([
+    const [client, targets, entries, codes, curricula, probes] = await Promise.all([
       run(supabase.from("clients").select("*").eq("id", session.client_id).single()),
       run(supabase.from("targets").select("*").eq("client_id", session.client_id)),
       run(supabase.from("session_entries").select("*").eq("session_id", sessionId)),
       run(supabase.from("behavior_codes").select("*").order("code")),
       run(supabase.from("curricula").select("*")),
+      run(supabase.from("probes").select("target_id,items").eq("client_id", session.client_id)),
     ]);
-    return { session, client, targets, entries, codes, curricula };
+    return { session, client, targets, entries, codes, curricula, passed: new Set(probes.filter(p => p.target_id && probePassed(p)).map(p => p.target_id)) };
   }, [sessionId]);
   const [entries, setEntries] = useState(null);
   const [note, setNote] = useState("");
@@ -267,7 +269,7 @@ export default function SessionBoard({ sessionId, me }) {
   const logAct = text => { local.current.log = [...local.current.log, { at: new Date().toISOString(), text }].slice(-300); saveLocal(); setLog(local.current.log); };
 
   return (
-    <Loader state={state}>{({ session, client, targets, codes, curricula }) => {
+    <Loader state={state}>{({ session, client, targets, codes, curricula, passed }) => {
       if (!entries) return null;
       const ro = session.status === "completed";
       const byId = Object.fromEntries(targets.map(t => [t.id, t]));
@@ -282,6 +284,8 @@ export default function SessionBoard({ sessionId, me }) {
         removeDraft(localKey);
         go(`/clients/${client.id}/overview`);
       });
+      // Red reminder on a target whose probe was all correct but that is still being run.
+      const alertFor = tt => !ro && passed.has(tt.id) && tt.status !== "mastered" ? <button className="palert" title="The probe was successful. Tap to change the status to mastered." onClick={() => setModal({ probe: tt })}>Probe passed</button> : null;
       const offBoard = targets.filter(x => x.kind !== "group" && x.status !== "discontinued" && !entries.some(en => en.target_id === x.id));
       const addTarget = x => act(async () => {
         const row = await run(supabase.from("session_entries").insert({ session_id: session.id, target_id: x.id, data: x.status === "mastered" ? { mode: "maintenance", probes: [] } : {} }).select().single());
@@ -325,13 +329,14 @@ export default function SessionBoard({ sessionId, me }) {
             <div className="bcard-body">
               <div className="small muted">{cur[(group || tt).curriculum_id]?.name || "No curriculum"}{tt.status === "mastered" && ", maintenance"}</div>
               <b className="bcard-t">{group ? group.title : tt.title}</b>
+              {alertFor(tt)}
               {group && <div className="bcard-item"><button className="ic" aria-label="Previous item" onClick={() => go2(page - 1)}>‹</button><span>{tt.title}</span><button className="ic" aria-label="Next item" onClick={() => go2(page + 1)}>›</button></div>}
               {openNote === en.id && <textarea className="input" style={{ margin: 0, minHeight: 60 }} autoFocus placeholder="Comment for this target" value={en.comment || ""} disabled={ro} onChange={ev => patch(en.id, { comment: ev.target.value })} />}
               {!en.recorded ? <div className="small muted bcard-skip">Skipped this session</div>
                 : tiles ? <div className="tiles">{tiles.map(tile => (
                     <div key={tile.key} className="tile-w">
-                      <button className={"tile" + (tile.count || tile.zero ? " on" : "")} style={{ "--k": tile.color }} disabled={ro} onClick={() => tap(tile, 1)} aria-label={`${tile.name}, ${tile.count}`}>
-                        <small>{tile.label}</small><span>{tile.mark ? (tile.count ? "✓" : "+") : tile.count || "+"}</span></button>
+                      <button className={"tile" + (tile.count || tile.zero ? " on" : "") + (tile.code ? " pr" : "")} style={tile.code ? { "--k": tile.color, "--kb": promptFill(tile.code).bg, "--ki": promptFill(tile.code).ink } : { "--k": tile.color }} disabled={ro} onClick={() => tap(tile, 1)} aria-label={`${tile.name}, ${tile.count}`}>
+                        <small>{tile.code && <Shape code={tile.code} size={9} />}{tile.label}</small><span>{tile.mark ? (tile.count ? "✓" : "+") : tile.count || "+"}</span></button>
                       <button className="tile-dec" disabled={ro || !tile.count} onClick={() => tap(tile, -1)} aria-label={`Decrease ${tile.name}`}>−</button>
                     </div>))}</div>
                 : <div className="bcard-rec"><Recorder target={tt} data={en.data} ro={ro} set={data => patch(en.id, { data })} timer={timers[en.id] || null} setTimer={v => setTimers(ts => ({ ...ts, [en.id]: v }))} /></div>}
@@ -394,6 +399,7 @@ export default function SessionBoard({ sessionId, me }) {
                   <div className="row small muted" style={{ gap: 6 }}><span className="cdot" style={{ background: cur[t.curriculum_id]?.color || "#C3CCD8" }} />{cur[t.curriculum_id]?.name || "No curriculum"}, {METHODS[t.method]}{t.status === "mastered" && ", maintenance"}</div>
                   <h1>{t.title}</h1>
                   <div className="small muted">Criteria: {goalText(t)}</div>
+                  {alertFor(t)}
                 </div>
                 {body(e, t, m)}
                 <div className="focus-nav">
@@ -422,14 +428,15 @@ export default function SessionBoard({ sessionId, me }) {
               <tr key={i}><td className="muted" style={{ whiteSpace: "nowrap" }}>{new Date(l.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</td><td>{l.text}</td></tr>))}</tbody></table>
               : <div className="muted">No taps recorded on this device yet.</div>}
           </Modal>}
+          {modal?.probe && <ProbePassedPrompt target={modal.probe} onClose={() => setModal(null)} onDone={async () => { setModal(null); await flush(); await state.reload(); }} />}
           {modal?.detail && <Modal title={modal.group ? `${modal.group.title}: ${modal.detail.title}` : modal.detail.title} onClose={() => setModal(null)}>
             <div className="small muted">{cur[modal.detail.curriculum_id]?.name || "No curriculum"}, {METHODS[modal.detail.method]}</div>
             <p><b>Goal:</b> {goalText(modal.detail)}</p>
             {modal.detail.clinical_description && <p><span className="small muted">Clinical description</span><br />{modal.detail.clinical_description}</p>}
             {modal.detail.simplified_description && <p><span className="small muted">Simplified description</span><br />{modal.detail.simplified_description}</p>}
-            {modal.detail.method === "prompting" && <div className="row">{(modal.detail.prompt_codes || []).map(pc => <span key={pc.code} className="pill" style={{ background: pc.color, color: "#fff" }}>{pc.code} {pc.name}</span>)}</div>}
+            {modal.detail.method === "prompting" && <div className="row">{(modal.detail.prompt_codes || []).map(pc => <span key={pc.code} className="pill" style={{ background: promptFill(pc.code, pc.color).bg, color: promptFill(pc.code, pc.color).ink }}>{pc.code} {pc.name}</span>)}</div>}
           </Modal>}
-          {modal && typeof modal === "object" && !modal.detail && <Modal title="Record ABC data" onClose={() => setModal(null)}>
+          {modal && typeof modal === "object" && !modal.detail && !modal.probe && <Modal title="Record ABC data" onClose={() => setModal(null)}>
             <form onSubmit={ev => { ev.preventDefault(); act(async () => { await run(supabase.from("abc_records").insert({ ...modal, client_id: client.id, session_id: session.id, staff_id: me.id })); setModal(null); }); }}>
               <Field label="Antecedent (what happened before)"><textarea required value={modal.antecedent} onChange={ev => setModal({ ...modal, antecedent: ev.target.value })} /></Field>
               <Field label="Behavior"><textarea required value={modal.behavior} onChange={ev => setModal({ ...modal, behavior: ev.target.value })} /></Field>

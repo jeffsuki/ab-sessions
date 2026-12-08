@@ -447,3 +447,37 @@ table.t th, table.binder th { background:#E9F0F8; color:#3B5673; }
 /* discharged files the signed-in therapist may see in the list but not open */
 .person.locked, tr.locked { opacity:.6; cursor:not-allowed; }
 .person.locked:hover { transform:none; box-shadow:var(--lift); }
+
+/* program row that opens in place: details, graph, session records */
+.caret { display:inline-block; width:14px; color:var(--muted); transition:transform .15s; }
+.caret.on { transform:rotate(90deg); }
+.item.open { background:#F4F8FC; }
+.tpanel { background:#fff; border:1px solid var(--line); border-top:none; border-radius:0 0 14px 14px; padding:4px 18px 16px; margin:-2px 0 10px; cursor:default; }
+.tpanel section { padding:14px 0; border-top:1px solid var(--line); }
+.tpanel section:first-of-type { border-top:none; }
+.tpanel h3 { margin:0; font-size:15px; }
+.tpanel .count { font-size:11px; font-weight:600; background:#ECE6F6; color:#6750A4; border-radius:5px; padding:1px 6px; margin-left:4px; }
+.tpanel .grid2 { margin-top:10px; }
+.legend { display:flex; flex-wrap:wrap; gap:6px 16px; margin-top:12px; font-size:13px; }
+.legend span { display:inline-flex; align-items:center; gap:6px; }
+.pfilter { display:flex; gap:8px; overflow-x:auto; padding:10px 0 6px; }
+.pfilter button { flex:none; display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); background:#fff; border-radius:6px; padding:6px 12px; font:inherit; font-size:12px; cursor:pointer; color:var(--ink); }
+.pfilter button.on { border-color:#9A8AC2; box-shadow:inset 0 0 0 1px #9A8AC2; }
+table.recs th.num, table.recs td.num { text-align:center; white-space:nowrap; }
+.rc { display:inline-flex; align-items:center; justify-content:center; min-width:32px; height:32px; padding:0 6px; border-radius:2px; font-weight:600; color:#A0AAB8; }
+.rc.on { color:#fff; } .rc.wide { padding:0 10px; border-radius:4px; }
+.rowmenu { position:relative; }
+.rowmenu summary { list-style:none; cursor:pointer; width:32px; height:32px; display:flex; align-items:center; justify-content:center; border:1px solid var(--line); border-radius:6px; font-weight:700; }
+.rowmenu summary::-webkit-details-marker { display:none; }
+.rowmenu > div { position:absolute; right:0; top:36px; z-index:5; background:#fff; border-radius:8px; box-shadow:0 8px 28px rgba(20,41,61,.22); padding:6px; min-width:190px; display:flex; flex-direction:column; }
+.rowmenu > div button { border:none; background:none; font:inherit; text-align:left; padding:8px 10px; border-radius:6px; cursor:pointer; color:var(--ink); }
+.rowmenu > div button:hover { background:#F1F5F9; } .rowmenu > div button.del { color:#C53030; }
+.recedit { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:0 12px; }
+/* small red reminder that a probe was successful */
+.palert { border:1px solid #F1A9A9; background:#FDECEC; color:#C53030; font:inherit; font-size:11px; font-weight:700; border-radius:999px; padding:3px 10px; cursor:pointer; white-space:nowrap; }
+.palert::before { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:#E53E3E; margin-right:6px; }
+.cellin.mark.mastered { color:#3F7613; }
+/* session tiles for prompts use Blüm's colours */
+.tile.pr { border-color:var(--k); background:color-mix(in srgb, var(--k) 14%, #fff); color:#3A4656; }
+.tile.pr.on { background:var(--kb); border-color:var(--k); color:var(--ki); }
+.tile small { display:inline-flex; align-items:center; gap:3px; }
