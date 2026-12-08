@@ -357,15 +357,15 @@ try:
         page.locator(".pprog").get_by_role("button", name="Open program").click()
         # the binder program is generated from the priority program: one Pending row per goal, nothing retyped
         page.wait_for_function("window.__db.targets.filter(t => t.priority_item_id && t.status === 'pending').length === 3")
-        more = page.locator(".item.prow", has_text="Klien akan meminta tambah")
-        expect(more).to_contain_text("Mand for more")
+        # the row is compact; the binder columns are filled in after opening it
+        more = page.locator(".trow", has=page.get_by_label("Status Mand for more")).filter(has_not_text="Outside priority")
+        expect(more.locator(".plan")).to_have_count(0)
+        more.locator(".item.prow b").first.click()
         expect(more.get_by_label("Notes Mand for more")).to_have_value("turunkan bila belum mampu")
-        # the therapist fills the binder columns on the row and marks it In acquisition
         more.get_by_label("Prompt hierarchy Mand for more").select_option("Most to least")
-        more = page.locator(".item.prow", has_text="Klien akan meminta tambah")
         more.get_by_label("Expected completion Mand for more").fill("2027-02")
         page.wait_for_function("window.__db.targets.some(t => t.title === 'Mand for more' && t.priority_item_id && t.expected_month === '2027-02-01')")
-        page.locator(".item.prow", has_text="Klien akan meminta tambah").get_by_label("Status Mand for more").select_option("in_acquisition")
+        more.locator(".item.prow").get_by_label("Status Mand for more").select_option("in_acquisition")
         page.wait_for_function("window.__db.targets.filter(t => t.title === 'Mand for more' && t.priority_item_id && t.status === 'in_acquisition' && t.prompt_hierarchy === 'Most to least').length === 1")
         own = lambda title: page.locator(".item.prow", has_text=title).filter(has_not_text="Outside priority")
         # probe: all correct completes the program, with no teaching and no maintenance, and it leaves the working list

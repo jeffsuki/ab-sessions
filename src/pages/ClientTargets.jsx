@@ -132,7 +132,7 @@ function ProbeGoal({ target, probe, ctx, onClose, onDone }) {
 }
 
 // A grouped target: one teaching goal split into items that are recorded and mastered one by one.
-function GroupDetail({ group, ctx, inline }) {
+function GroupDetail({ group, ctx, plan }) {
   const [item, setItem] = useState("");
   const { error, act } = useAction();
   const cur = ctx.curricula.find(c => c.id === group.curriculum_id);
@@ -149,6 +149,7 @@ function GroupDetail({ group, ctx, inline }) {
         <div className="row spread"><h3>Group, {METHODS[group.method]}</h3><button className="btn sm danger" onClick={remove}>Delete group</button></div>
         {error && <div className="err" style={{ marginTop: 10 }}>{error}</div>}
         <p className="small muted">Criteria for each item: {goalText(group)}. {group.simplified_description}</p>
+        {plan && <div className="planbox"><div className="small muted">Plan: prompt hierarchy, expected completion, notes</div>{plan}</div>}
         <div className="row small muted"><span>{kids.length} item</span><span>{count("in_acquisition")} in acquisition</span><span>{count("pending")} pending</span><span>{count("mastered")} mastered</span></div>
         {count("pending") > 0 && <div className="row" style={{ marginTop: 12 }}><button className="btn sm" onClick={() => setAll("pending", "in_acquisition")}>Start teaching all pending</button></div>}
         <form className="row" style={{ marginTop: 12 }} onSubmit={add}>
@@ -206,6 +207,9 @@ export default function ClientTargets({ ctx, sub }) {
       <input className="cellin note" aria-label={`Notes ${t.title}`} defaultValue={t.binder_note || ""} placeholder={late ? "Reason for passing the expected date" : "Notes"}
         onBlur={e => { const v = e.target.value.trim() || null; if (v !== (t.binder_note || null)) save(t, { binder_note: v }); }} />
     </div>); };
+  const late = t => t.expected_month && !t.mastered_at && t.expected_month.slice(0, 7) < todayStr().slice(0, 7);
+  const activeFor = t => { const from = t.reintroduced_at || t.introduced_at; if (t.status !== "in_acquisition" || !from) return "";
+    const d = Math.max(0, Math.round((new Date(todayStr()) - new Date(from)) / 86400000)); return `, active for ${d} day${d === 1 ? "" : "s"}`; };
   const real = ctx.targets.filter(isItem);                       // a group is only a container
   const text = q.toLowerCase();
   const match = t => (filter === "all" || (filter === "open" ? OPEN.includes(t.status) : t.status === filter)) && t.title.toLowerCase().includes(text);
@@ -234,7 +238,7 @@ export default function ClientTargets({ ctx, sub }) {
       {asking && <ProbePassedPrompt target={asking} onClose={() => setAsking(null)} onDone={async () => { setAsking(null); await ctx.reload(); }} />}
       {probing && <ProbeGoal target={probing} probe={probeOf(probing)} ctx={ctx} onClose={() => setProbing(null)}
         onDone={async () => { setProbing(null); await pri.reload(); await ctx.reload(); }} />}
-      <p className="small muted" style={{ marginTop: 0 }}>Programs from the priority program arrive automatically as Pending. Probe first; mark In acquisition to include a program in the next session. Click a row to open its details, graph and session records. Fill in Prompt hierarchy, Expected completion and Notes on each row.</p>
+      <p className="small muted" style={{ marginTop: 0 }}>Programs from the priority program arrive automatically as Pending. Probe first; mark In acquisition to include a program in the next session. Click a row to open its plan, details, graph and session records.</p>
       <div className="chips">
         <button className={"chip" + (filter === "open" ? " on" : "")} onClick={() => setFilter("open")}>Running and pending ({real.filter(t => OPEN.includes(t.status)).length})</button>
         <button className={"chip" + (filter === "all" ? " on" : "")} onClick={() => setFilter("all")}>All, including completed ({real.length})</button>
@@ -247,12 +251,11 @@ export default function ClientTargets({ ctx, sub }) {
             const all = kids(t), shown = all.filter(k => match(k) || t.title.toLowerCase().includes(text)).sort(byStatus), waiting = all.filter(k => k.status === "pending");
             return (
               <div key={t.id} className="tgroup">
-                <div id={`t-${t.id}`} className={"item click prow" + (open === t.id ? " open" : "")} aria-expanded={open === t.id} onClick={() => toggle(t.id)}>
+                <div id={`t-${t.id}`} className={"item click prow" + (open === t.id ? " open" : "")} style={{ "--bar": g.color }} aria-expanded={open === t.id} onClick={() => toggle(t.id)}>
                   <div className="grow"><b><Caret on={open === t.id} />{t.title}</b>{hasPriority && !t.priority_item_id && <> <Pill color="#A2540A" bg="#FDEBD8">Outside priority</Pill></>}<div className="small muted">Group, {all.length} item, {all.filter(k => k.status === "mastered").length} mastered. {METHODS[t.method]}. {goalText(t)}</div></div>
-                  <Plan t={t} />
                   {waiting.length > 0 && <button className="btn sm" onClick={e => { e.stopPropagation(); beginAll(waiting); }}>Start teaching all</button>}
                 </div>
-                {open === t.id && <GroupDetail group={t} ctx={ctx} />}
+                {open === t.id && <GroupDetail group={t} ctx={ctx} plan={<Plan t={t} />} />}
                 {shown.map(k => (<div key={k.id}>
                   <div id={`t-${k.id}`} className={"item click sub" + (open === k.id ? " open" : "")} aria-expanded={open === k.id} onClick={() => toggle(k.id)}>
                     <div className="grow"><b><Caret on={open === k.id} />{k.title}</b></div>
@@ -262,14 +265,13 @@ export default function ClientTargets({ ctx, sub }) {
               </div>);
           })() : (
             <div key={t.id} className="trow">
-            <div id={`t-${t.id}`} className={"item click prow" + (open === t.id ? " open" : "")} aria-expanded={open === t.id} onClick={() => toggle(t.id)}>
+            <div id={`t-${t.id}`} className={"item click prow" + (open === t.id ? " open" : "")} style={{ "--bar": g.color }} aria-expanded={open === t.id} onClick={() => toggle(t.id)}>
               <div className="grow"><b><Caret on={open === t.id} />{t.title}</b>{hasPriority && !t.priority_item_id && <> <Pill color="#A2540A" bg="#FDEBD8">Outside priority</Pill></>}
-                {t.simplified_description && <div className="small">{t.simplified_description}</div>}<div className="small muted">{METHODS[t.method]}. {goalText(t)}</div></div>
-              <Plan t={t} />
+                <div className="small muted">{METHODS[t.method]}{activeFor(t)}{t.prompt_hierarchy ? `, ${t.prompt_hierarchy}` : ""}{late(t) ? <b style={{ color: "#C96A0B" }}>, past expected completion</b> : ""}</div></div>
               {t.status === "pending" && !passed(t) && <button className="btn sm" onClick={e => { e.stopPropagation(); setProbing(t); }}>{probeOf(t) ? "Continue probe" : "Probe"}</button>}
               <Alert t={t} /><Mark t={t} />
             </div>
-            {open === t.id && <TargetPanel target={t} ctx={ctx} passed={passed(t)} />}</div>))}</div>
+            {open === t.id && <TargetPanel target={t} ctx={ctx} passed={passed(t)} plan={<Plan t={t} />} />}</div>))}</div>
         </div>
       )) : <div className="card muted" style={{ marginTop: 14 }}>{ctx.targets.length ? "No matching programs." : "No programs yet. Add a new target or take one from the databank."}</div>}
       {adding && <TargetEditor mode="client" clientId={ctx.client.id} curricula={ctx.curricula} prompts={ctx.prompts} siblings={ctx.targets}

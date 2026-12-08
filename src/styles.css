@@ -481,3 +481,11 @@ table.recs th.num, table.recs td.num { text-align:center; white-space:nowrap; }
 .tile.pr { border-color:var(--k); background:color-mix(in srgb, var(--k) 14%, #fff); color:#3A4656; }
 .tile.pr.on { background:var(--kb); border-color:var(--k); color:var(--ki); }
 .tile small { display:inline-flex; align-items:center; gap:3px; }
+
+/* compact program rows, like Blüm's target cards: curriculum colour bar, title, status */
+.list > .trow > .item.prow, .tgroup > .item.prow { flex-wrap:nowrap; border-left:5px solid var(--bar,#C3CCD8); padding:12px 14px; }
+.list > .trow > .item.prow { display:flex; align-items:center; gap:12px; background:#fff; border:1px solid var(--line); border-left:5px solid var(--bar,#C3CCD8); border-radius:8px; cursor:pointer; margin-bottom:6px; }
+.list > .trow > .item.prow.open, .tgroup > .item.prow.open, .list .item.sub.open { background:#F4F8FC; border-color:#9A8AC2; border-left-color:var(--bar,#9A8AC2); border-bottom-left-radius:0; border-bottom-right-radius:0; margin-bottom:0; }
+.prow > .grow { min-width:0; }
+.planbox { margin-top:10px; } .planbox .plan { margin-top:4px; flex:none; }
+@media (max-width:560px) { .list > .trow > .item.prow, .tgroup > .item.prow { flex-wrap:wrap; } }

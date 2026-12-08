@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { supabase, run } from "../supabase.js";
 import { useLoad, Loader, Modal, Field, StatusPill, Pill, Shape, go, useAction } from "../lib/ui.jsx";
-import { METHODS, STATUSES, goalText, metric, todayStr, fmtDate, maintenanceLabel, monthName, recordColumns, recordCounts, dataFromCounts,
+import { METHODS, STATUSES, goalText, metric, todayStr, fmtDate, maintenanceLabel, recordColumns, recordCounts, dataFromCounts,
   promptFill, statusPatchFor, isProbeOut } from "../lib/logic.js";
 import { loadHistory } from "../lib/data.js";
 import { chartSvg, targetChart } from "../lib/chart.js";
@@ -59,7 +59,7 @@ function RecordEdit({ target, entry, onClose, onSaved }) {
   );
 }
 
-export default function TargetPanel({ target, ctx, passed }) {
+export default function TargetPanel({ target, ctx, passed, plan }) {
   const state = useLoad(async () => {
     const [hist, lines] = await Promise.all([loadHistory([target.id]), run(supabase.from("phase_lines").select("*").eq("target_id", target.id).order("line_date"))]);
     return { entries: hist[target.id] || [], lines };
@@ -84,6 +84,7 @@ export default function TargetPanel({ target, ctx, passed }) {
       <section>
         <div className="row spread"><h3>Details</h3>
           <div className="row"><button className="btn sm" onClick={() => setEditing(true)}>Edit</button><button className="btn sm danger" onClick={remove}>Delete</button></div></div>
+        {plan && <div className="planbox"><div className="small muted">Plan: prompt hierarchy, expected completion, notes</div>{plan}</div>}
         <div className="grid2">
           <div><div className="small muted">Data collection method</div>{METHODS[target.method]}</div>
           <div><div className="small muted">Status</div><StatusPill status={target.status} target={target} /></div>
@@ -93,8 +94,6 @@ export default function TargetPanel({ target, ctx, passed }) {
           <div><div className="small muted">Mastery recommendations</div>{target.rec_rule === "off" ? "Inactive" : `${target.rec_count} successful sessions ${target.rec_rule === "consecutive" ? "in a row" : "(total)"}`}</div>
           <div><div className="small muted">Maintenance</div>{target.status !== "mastered" ? "Start after mastered" : isProbeOut(target) ? "Not needed (probe out)" : `${maintenanceLabel(target.maintenance)}${target.maintenance?.next_due ? `, next check ${fmtDate(target.maintenance.next_due)}` : ""}`}</div>
           <div><div className="small muted">Next target</div>{next ? next.title : "-"}</div>
-          <div><div className="small muted">Prompt hierarchy</div>{target.prompt_hierarchy || "-"}</div>
-          <div><div className="small muted">Expected completion</div>{monthName(target.expected_month) || "-"}</div>
         </div>
         {target.method === "prompting" && <div className="legend">{(target.prompt_codes || []).map(p => <span key={p.code}><Shape code={p.code} color={p.color} /><b>{p.code}</b> {p.name}</span>)}</div>}
         <div className="row small muted" style={{ marginTop: 10 }}>
