@@ -377,3 +377,36 @@ export function statusPatchFor(target, to, today, passed) {
   if (to === "mastered" && passed) { p.maintenance = { enabled: false, probe_out: true }; }
   return p;
 }
+
+// ── Near-duplicate titles in the databank ──────────────────────────────────────
+// Compared without [TAGS], capitals, punctuation, word order and common word endings, and forgiving one typo per word.
+const stem = w => (w.length > 5 && w.endsWith("ing") ? w.slice(0, -3) : w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w);
+export const titleWords = t => [...new Set(String(t || "").toLowerCase().replace(/\[[^\]]*\]/g, " ").replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(" ").filter(Boolean).map(stem))].sort();
+export const titleKey = t => String(t || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");     // same rule as the unique index in the database
+function editDistance(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    { d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1); }   // two letters swapped = one typo
+  return d[a.length][b.length];
+}
+const sameWord = (a, b) => a === b || (Math.min(a.length, b.length) >= 4 && editDistance(a, b) <= 1);
+// 0 to 1. Small filler words do not count against a match.
+const FILLER = new Set(["for", "the", "a", "an", "of", "to", "and", "untuk", "dan", "yang", "di", "ke"]);
+export function titleSimilarity(a, b) {
+  const A = titleWords(a), B = titleWords(b);
+  if (!A.length || !B.length) return 0;
+  if (A.join(" ") === B.join(" ")) return 1;
+  const a2 = A.filter(w => !FILLER.has(w)), b2 = B.filter(w => !FILLER.has(w));
+  if (!a2.length || !b2.length) return 0;
+  const hit = a2.filter(w => b2.some(x => sameWord(w, x))).length;
+  const words = hit / (a2.length + b2.length - hit);
+  const sa = a2.join(" "), sb = b2.join(" "), chars = 1 - editDistance(sa, sb) / Math.max(sa.length, sb.length);
+  return Math.max(words, chars);
+}
+// Existing entries that look like the title being typed, best first. score >= 0.8 is "very likely the same".
+export function similarTitles(title, rows, { exceptId, min = 0.5, limit = 5 } = {}) {
+  if (titleWords(title).join("").length < 3) return [];
+  return rows.filter(r => r.id !== exceptId).map(r => ({ ...r, score: titleSimilarity(title, r.title) })).filter(r => r.score >= min).sort((x, y) => y.score - x.score).slice(0, limit);
+}

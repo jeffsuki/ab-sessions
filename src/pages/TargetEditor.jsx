@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase, run } from "../supabase.js";
 import { Modal, Field, useAction } from "../lib/ui.jsx";
-import { METHODS, STATUSES, defaultConfig, statusPatch, todayStr, PROMPT_HIERARCHIES } from "../lib/logic.js";
+import { METHODS, STATUSES, defaultConfig, statusPatch, todayStr, PROMPT_HIERARCHIES, similarTitles, titleKey } from "../lib/logic.js";
 
 const blank = { title: "", curriculum_id: "", method: "prompting", status: "pending", clinical_description: "", simplified_description: "",
   config: defaultConfig("prompting"), prompt_codes: [], track_behaviors: false, rec_rule: "consecutive", rec_count: 2,
@@ -24,9 +24,20 @@ export default function TargetEditor({ mode, initial, clientId, curricula, promp
   const changeMethod = method => setF(p => ({ ...p, method, config: defaultConfig(method), prompt_codes: method === "prompting" ? (p.prompt_codes.length ? p.prompt_codes : prompts) : [] }));
   const togglePrompt = pr => set("prompt_codes", selected.has(pr.code) ? f.prompt_codes.filter(p => p.code !== pr.code) : prompts.filter(p => selected.has(p.code) || p.code === pr.code));
 
+  // Databank only: look for an entry that already says the same thing under a slightly different name.
+  const [bank, setBank] = useState([]);
+  const [anyway, setAnyway] = useState("");          // the title the user confirmed as really different
+  useEffect(() => { if (mode === "template") run(supabase.from("databank_targets").select("id,title,curriculum_id,subcategory")).then(setBank).catch(() => {}); }, [mode]);
+  const curName = id => curricula.find(c => c.id === id)?.name || "No curriculum";
+  const alike = mode === "template" ? similarTitles(f.title, bank, { exceptId: initial?.id }) : [];
+  const twin = alike.find(r => titleKey(r.title) === titleKey(f.title) && (r.curriculum_id || "") === (f.curriculum_id || ""));
+  const close = alike.filter(r => r.score >= 0.8);
+
   const save = e => {
     e.preventDefault();
     act(async () => {
+      if (twin) throw new Error(`"${twin.title}" already exists in ${curName(twin.curriculum_id)}. Use that one, or give this target a different name.`);
+      if (close.length && anyway !== f.title.trim()) { setAsk(true); return; }
       if (f.method === "prompting") {
         if (!f.prompt_codes.length) throw new Error("Choose at least one prompt.");
         if (!selected.has(f.config.goal_code)) throw new Error("The goal prompt must be one of the selected prompts.");
@@ -56,6 +67,7 @@ export default function TargetEditor({ mode, initial, clientId, curricula, promp
     });
   };
 
+  const [ask, setAsk] = useState(false);
   const Direction = () => (
     <Field label="Goal direction"><select value={f.config.direction} onChange={e => cfg("direction", e.target.value)}>
       <option value="increase">Increase (at least)</option><option value="decrease">Decrease (at most)</option></select></Field>
@@ -65,7 +77,13 @@ export default function TargetEditor({ mode, initial, clientId, curricula, promp
     <Modal wide title={(initial?.id ? "Edit " : "New: ") + (mode === "template" ? "target databank" : "target")} onClose={onClose}>
       <form onSubmit={save}>
         {error && <div className="err">{error}</div>}
-        <Field label="Title"><input required value={f.title} onChange={e => set("title", e.target.value)} /></Field>
+        <Field label="Title"><input required value={f.title} onChange={e => { set("title", e.target.value); setAsk(false); }} /></Field>
+        {alike.length > 0 && <div className={"alike" + (ask || twin ? " warn" : "")} role="status">
+          <b>{twin ? "This target already exists" : ask ? "This looks like a target that already exists. Use the existing one, or create anyway?" : "Similar targets already in the databank"}</b>
+          {alike.map(r => <div key={r.id} className="row spread"><span>{r.title} <span className="small muted">{curName(r.curriculum_id)}{r.subcategory ? `, ${r.subcategory}` : ""}{r.score >= 0.8 ? ", very similar" : ""}</span></span>
+            <button type="button" className="btn sm" onClick={onClose}>Use this one</button></div>)}
+          {ask && !twin && <div className="row" style={{ justifyContent: "flex-end", marginTop: 6 }}><button type="button" className="btn sm primary" onClick={() => { setAnyway(f.title.trim()); setAsk(false); }}>It is different, keep my title</button></div>}
+        </div>}
         <div className="grid3">
           <Field label="Data collection method"><select value={f.method} onChange={e => changeMethod(e.target.value)} disabled={!!initial?.id && mode === "client"}>
             {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>

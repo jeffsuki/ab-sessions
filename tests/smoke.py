@@ -244,6 +244,18 @@ try:
         expect(page.locator(".lib-main h2")).to_contain_text("Search results (2)")
         page.get_by_placeholder("Search all curricula").fill("")
         page.screenshot(path=f"{shots}/library.png")
+        # a new databank target with a slightly different name is caught before it is saved
+        n0 = page.evaluate("window.__db.databank_targets.length")
+        page.get_by_role("button", name=re.compile("New target|Add target")).first.click()
+        page.locator(".modal").get_by_label("Title").fill("manding - help")
+        expect(page.locator(".alike")).to_contain_text("Mand for help")
+        expect(page.locator(".alike")).to_contain_text("very similar")
+        page.locator(".modal").get_by_role("button", name="Save").click()
+        expect(page.locator(".alike.warn")).to_contain_text("create anyway")
+        assert page.evaluate("window.__db.databank_targets.length") == n0
+        page.screenshot(path=f"{shots}/databank-duplicate.png")
+        page.locator(".alike").get_by_role("button", name="Use this one").first.click()
+        expect(page.locator(".modal")).to_have_count(0)
 
         # phone width: session screen still usable
         page.set_viewport_size({"width": 390, "height": 800})

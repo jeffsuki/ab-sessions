@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { recordCounts, recordColumns, dataFromCounts, probePassed, statusPatchFor, targetStatusLabel, PROMPT_STYLE, canOpenClient, advanceMaintenance, startMaintenance, MAINT_STEPS, probeStatus, quarterOf, quarterRange, inQuarter, personalize, caregiverDue } from "../src/lib/logic.js";
+import { similarTitles, titleKey, recordCounts, recordColumns, dataFromCounts, probePassed, statusPatchFor, targetStatusLabel, PROMPT_STYLE, canOpenClient, advanceMaintenance, startMaintenance, MAINT_STEPS, probeStatus, quarterOf, quarterRange, inQuarter, personalize, caregiverDue } from "../src/lib/logic.js";
 import { metric, meetsMasteryRule, recommendationFor, maintenanceDue, statusPatch, ageText, cumulativeMastered, emptyData, goalText, masteryProgress } from "../src/lib/logic.js";
 
 import { LocalFirst, readDraft } from "../src/lib/localFirst.js";
@@ -254,6 +254,17 @@ t("probe passed: mastering closes as [PROBE OUT] Mastered with no maintenance", 
   const q = statusPatchFor({ status: "in_acquisition" }, "mastered", "2026-12-08", false);
   assert.equal(q.maintenance.enabled, true); assert.equal(targetStatusLabel({ status: "mastered", maintenance: q.maintenance }), "Mastered");
   assert.equal(PROMPT_STYLE.Id.color, "#6750A4"); assert.equal(PROMPT_STYLE.PP.shape, "triangle");
+});
+
+t("databank: near-duplicate titles are found, different skills are not", () => {
+  const bank = [{ id: "1", title: "Mand for more" }, { id: "2", title: "Tact colour: red" }, { id: "3", title: "[DTT] Mengikuti instruksi preposisi" }, { id: "4", title: "Imitate gross motor" }];
+  const top = q => similarTitles(q, bank)[0];
+  for (const q of ["mand - more", "Manding for more", "More, mand for", "Mand for mroe"]) { assert.equal(top(q)?.id, "1", q); assert.ok(top(q).score >= 0.8, q + " " + top(q).score); }
+  assert.equal(top("Mengikuti instruksi preposisi").score, 1);
+  assert.ok(top("Tact colour: blue").score < 0.8);                      // listed, but not blocked as the same
+  assert.equal(similarTitles("Requests help", bank).length, 0);
+  assert.equal(similarTitles("Mand for more", bank, { exceptId: "1" }).length, 0);   // editing an entry does not match itself
+  assert.equal(titleKey("Mand  for-More"), titleKey("mand for more"));
 });
 
 await Promise.all(pending);

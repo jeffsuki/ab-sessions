@@ -450,3 +450,6 @@ create or replace function private.is_spv() returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.staff where id = (select auth.uid()) and active and role in ('assessor','supervisor','admin'));
 $$;
+
+-- Databank: no two targets in one curriculum with the same title once capitals, spaces and punctuation are ignored.
+create unique index if not exists databank_targets_title_key on public.databank_targets (coalesce(curriculum_id::text, ''), lower(regexp_replace(title, '[^[:alnum:]]+', '', 'g')));
