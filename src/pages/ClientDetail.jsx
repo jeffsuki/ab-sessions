@@ -239,7 +239,7 @@ export default function ClientDetail({ clientId, tab: rawTab, sub: rawSub, me })
           <div className="tabs">{Object.entries(TABS).map(([k, v]) => <a key={k} className={tab === k ? "on" : ""} onClick={() => go(`/clients/${clientId}/${k}`)}>{v}</a>)}</div>
           {tab === "overview" && <Overview ctx={ctx} />}
           {tab === "assessment" && <ClientAssessment ctx={ctx} />}
-          {tab === "program" && (!sub || PARTS[sub]) && <div className="chips subnav">{[["", "Program"], ...Object.entries(PARTS)].map(([k, v]) =>
+          {tab === "program" && (!sub || PARTS[sub]) && <div className="chips subnav">{[["", "Target"], ...Object.entries(PARTS)].map(([k, v]) =>
             <button key={k} className={"chip" + ((sub || "") === k ? " on" : "")} onClick={() => go(`/clients/${clientId}/program${k ? `/${k}` : ""}`)}>{v}</button>)}</div>}
           {tab === "program" && (PARTS[sub] ? <ClientBinder ctx={ctx} sub={sub} /> : <ClientTargets ctx={ctx} sub={sub} />)}
           {tab === "sessions" && <Sessions ctx={ctx} />}

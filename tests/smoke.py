@@ -112,7 +112,13 @@ try:
 
         # program detail with chart + records
         page.locator(".tabs a", has_text="Program").click()
-        page.get_by_role("button", name="All, including completed").click()   # completed programs are hidden by default
+        # first view shows every target: In acquisition first, Mastered after; two filter boxes
+        titles = page.locator(".list .item.prow b").all_inner_texts()
+        assert titles[-1].strip().endswith("Manding verbal") and len(titles) == 8, titles
+        page.get_by_label("Filter by status").select_option("mastered")
+        expect(page.locator(".list .item.prow")).to_have_count(1)
+        page.get_by_label("Filter by status").select_option("")
+        expect(page.get_by_role("button", name="Target", exact=True)).to_be_visible()
         page.locator(".item", has_text="Manding verbal").locator("b").first.click()
         # the row opens in place: details, then graph, then session records (no new page)
         panel = page.locator(".tpanel")
@@ -278,7 +284,7 @@ try:
         page.get_by_text("Grouped target: several items").click()
         page.get_by_label("Items in the group, one per line").fill("tidur\nberdiri\nduduk")
         page.get_by_role("button", name="Save").click()
-        expect(page.locator(".tgroup", has_text="Identify action")).to_contain_text("Group, 3 item")
+        expect(page.locator(".tgroup", has_text="Identify action")).to_contain_text("group, 3 item")
         expect(page.locator(".tgroup .item.sub")).to_have_count(3)
         g = page.evaluate("window.__db.targets.find(t => t.title === 'Identify action')")
         assert g["kind"] == "group" and page.evaluate("window.__db.targets.filter(t => t.group_id === '%s' && t.status === 'in_acquisition').length" % g["id"]) == 3
@@ -379,7 +385,7 @@ try:
         expect(own("Mand for help").get_by_label("Status Mand for help").locator("option[value=mastered]")).to_have_text("[PROBE OUT] Mastered")
         own("Mand for help").locator(".palert").click()
         page.get_by_role("button", name="Yes, mark mastered").click()
-        expect(own("Mand for help")).to_have_count(0)
+        expect(own("Mand for help")).to_contain_text("[PROBE OUT] Mastered")
         t = page.evaluate("window.__db.targets.find(t => t.title === 'Mand for help' && t.priority_item_id)")
         assert t["status"] == "mastered" and t["maintenance"]["enabled"] is False and t["maintenance"]["probe_out"] is True, t
         # several items: the ones the child cannot do go In acquisition
@@ -400,7 +406,6 @@ try:
         assert kids == ["Tact color: blue|in_acquisition", "Tact color: green|in_acquisition"], kids
         expect(page.locator(".item", has_text="Tantrum").first).to_contain_text("Outside priority")
         page.screenshot(path=f"{shots}/program-binder.png", full_page=True)
-        page.get_by_role("button", name="All, including completed").click()
         expect(own("Mand for help")).to_contain_text("[PROBE OUT] Mastered")
         page.get_by_role("button", name="Probe history").click()
         # ad-hoc probe: the items that failed become a grouped target
@@ -417,7 +422,7 @@ try:
         page.get_by_role("button", name="Make target (1)").click()
         expect(page.get_by_label("Items in the group, one per line")).to_have_value("pegang kepala")
         page.get_by_role("button", name="Save").click()
-        expect(page.locator(".tgroup", has_text="Tacting noun verb")).to_contain_text("Group, 1 item")
+        expect(page.locator(".tgroup", has_text="Tacting noun verb")).to_contain_text("group, 1 item")
         # binder parts 2 and 4
         page.goto(f"{base}/clients/{cid0}/binder/caregiver")
         expect(page.get_by_text("Next training due by")).to_be_visible()      # admitted today: first one due in 2 weeks

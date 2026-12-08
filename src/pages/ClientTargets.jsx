@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase, run } from "../supabase.js";
 import { useLoad, Loader, Modal, Field, StatusPill, Pill, go, useAction } from "../lib/ui.jsx";
 import { METHODS, STATUSES, STATUS_ORDER, goalText, metric, statusPatch, todayStr, fmtDate, isItem, maintenanceLabel, monthName,
-  probeItemPass, probeItemDone, probeStatus, probePassed, statusPatchFor, PROMPT_HIERARCHIES } from "../lib/logic.js";
+  probeItemPass, probeItemDone, probeStatus, probePassed, statusPatchFor, isProbeOut, PROMPT_HIERARCHIES } from "../lib/logic.js";
 import { syncPriorityTargets } from "../lib/data.js";
 import TargetPanel, { ProbePassedPrompt } from "./TargetPanel.jsx";
 import TargetEditor from "./TargetEditor.jsx";
@@ -167,7 +167,8 @@ const Caret = ({ on }) => <span className={"caret" + (on ? " on" : "")} aria-hid
 export default function ClientTargets({ ctx, sub }) {
   const [adding, setAdding] = useState(false);
   const [bank, setBank] = useState(false);
-  const [filter, setFilter] = useState(() => { const t = sub && ctx.targets.find(x => x.id === sub); return t && t.kind !== "group" && !["in_acquisition", "pending", "paused"].includes(t.status) ? "all" : "open"; });      // completed programs stay out of the working list
+  const [stF, setStF] = useState("");               // status filter; empty = every status
+  const [curF, setCurF] = useState("");             // curriculum filter
   const [q, setQ] = useState("");
   // Rows come from the published priority program; nothing is typed twice.
   const pri = useLoad(async () => {
@@ -212,25 +213,26 @@ export default function ClientTargets({ ctx, sub }) {
     const d = Math.max(0, Math.round((new Date(todayStr()) - new Date(from)) / 86400000)); return `, active for ${d} day${d === 1 ? "" : "s"}`; };
   const real = ctx.targets.filter(isItem);                       // a group is only a container
   const text = q.toLowerCase();
-  const match = t => (filter === "all" || (filter === "open" ? OPEN.includes(t.status) : t.status === filter)) && t.title.toLowerCase().includes(text);
+  // Order of the list: In acquisition, Pending, (Paused), Mastered, [PROBE OUT] Mastered, (Discontinued); newest taught first inside each.
+  const RANK = ["in_acquisition", "pending", "paused", "mastered", "probe_out", "discontinued"];
+  const sKey = t => (isProbeOut(t) ? "probe_out" : t.status);
   const kids = g => real.filter(t => t.group_id === g.id);
-  const byStatus = (a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || a.title.localeCompare(b.title);
+  const rank = t => (t.kind === "group" && kids(t).length ? Math.min(...kids(t).map(k => RANK.indexOf(sKey(k)))) : RANK.indexOf(sKey(t)));
+  const since = t => (t.kind === "group" && kids(t).length ? kids(t).map(since).sort().at(-1) : t.reintroduced_at || t.introduced_at || (t.created_at || "").slice(0, 10));
+  const byStatus = (a, b) => rank(a) - rank(b) || (since(a) < since(b) ? 1 : since(a) > since(b) ? -1 : 0) || a.title.localeCompare(b.title);
+  const inCur = t => !curF || (curF === "none" ? !t.curriculum_id : t.curriculum_id === curF);
+  const match = t => (!stF || sKey(t) === stF) && inCur(t) && t.title.toLowerCase().includes(text);
   const rows = ctx.targets.filter(t => !t.group_id && (t.kind === "group"
-    ? kids(t).some(match) || (filter === "all" && t.title.toLowerCase().includes(text)) || (filter === "open" && !kids(t).length && t.title.toLowerCase().includes(text))
+    ? kids(t).some(match) || (!stF && inCur(t) && t.title.toLowerCase().includes(text))
     : match(t))).sort(byStatus);
-  const groups = [];
-  rows.forEach(t => {
-    const name = cur[t.curriculum_id]?.name || "No curriculum";
-    let g = groups.find(x => x.name === name);
-    if (!g) groups.push(g = { name, color: cur[t.curriculum_id]?.color || "#C3CCD8", items: [] });
-    g.items.push(t);
-  });
-  groups.sort((x, y) => x.name.localeCompare(y.name));
+  const groups = rows.length ? [{ name: "all", items: rows }] : [];
+  const SLABEL = { ...Object.fromEntries(Object.entries(STATUSES).map(([k, v]) => [k, v.label])), probe_out: "[PROBE OUT] Mastered" };
+  const barOf = t => cur[t.curriculum_id]?.color || "#C3CCD8", curName = t => cur[t.curriculum_id]?.name || "No curriculum";
   return (
     <>
       {beginError && <div className="err">{beginError}</div>}
       <div className="row" style={{ marginBottom: 10 }}>
-        <input className="input grow" style={{ margin: 0, maxWidth: 320 }} placeholder="Search programs" value={q} onChange={e => setQ(e.target.value)} />
+        <input className="input grow" style={{ margin: 0, maxWidth: 320 }} placeholder="Search targets" value={q} onChange={e => setQ(e.target.value)} />
         <span className="grow" />
         <button className="btn" onClick={() => setBank(true)}>Add from databank</button>
         <button className="btn primary" onClick={() => setAdding(true)}>Add target</button>
@@ -238,21 +240,26 @@ export default function ClientTargets({ ctx, sub }) {
       {asking && <ProbePassedPrompt target={asking} onClose={() => setAsking(null)} onDone={async () => { setAsking(null); await ctx.reload(); }} />}
       {probing && <ProbeGoal target={probing} probe={probeOf(probing)} ctx={ctx} onClose={() => setProbing(null)}
         onDone={async () => { setProbing(null); await pri.reload(); await ctx.reload(); }} />}
-      <p className="small muted" style={{ marginTop: 0 }}>Programs from the priority program arrive automatically as Pending. Probe first; mark In acquisition to include a program in the next session. Click a row to open its plan, details, graph and session records.</p>
-      <div className="chips">
-        <button className={"chip" + (filter === "open" ? " on" : "")} onClick={() => setFilter("open")}>Running and pending ({real.filter(t => OPEN.includes(t.status)).length})</button>
-        <button className={"chip" + (filter === "all" ? " on" : "")} onClick={() => setFilter("all")}>All, including completed ({real.length})</button>
-        {STATUS_ORDER.map(k => { const n = real.filter(t => t.status === k).length; return n ? <button key={k} className={"chip" + (filter === k ? " on" : "")} onClick={() => setFilter(k)}>{STATUSES[k].label} ({n})</button> : null; })}
+      <p className="small muted" style={{ marginTop: 0 }}>Targets from the priority program arrive automatically as Pending. Probe first; mark In acquisition to include a target in the next session. Click a row to open its plan, details, graph and session records.</p>
+      <div className="row tfilters">
+        <select className="input" aria-label="Filter by curriculum" value={curF} onChange={e => setCurF(e.target.value)}>
+          <option value="">All curricula</option>
+          {ctx.curricula.filter(c => real.some(t => t.curriculum_id === c.id)).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          {real.some(t => !t.curriculum_id) && <option value="none">No curriculum</option>}
+        </select>
+        <select className="input" aria-label="Filter by status" value={stF} onChange={e => setStF(e.target.value)}>
+          <option value="">All statuses ({real.length})</option>
+          {RANK.map(k => { const n = real.filter(t => sKey(t) === k).length; return n ? <option key={k} value={k}>{SLABEL[k]} ({n})</option> : null; })}
+        </select>
       </div>
       {groups.length ? groups.map(g => (
         <div key={g.name}>
-          <div className="group-h"><span className="cdot" style={{ background: g.color }} />{g.name}</div>
           <div className="list">{g.items.map(t => t.kind === "group" ? (() => {
-            const all = kids(t), shown = all.filter(k => match(k) || t.title.toLowerCase().includes(text)).sort(byStatus), waiting = all.filter(k => k.status === "pending");
+            const all = kids(t), shown = all.filter(k => (!stF || sKey(k) === stF) && (k.title.toLowerCase().includes(text) || t.title.toLowerCase().includes(text))).sort(byStatus), waiting = all.filter(k => k.status === "pending");
             return (
               <div key={t.id} className="tgroup">
-                <div id={`t-${t.id}`} className={"item click prow" + (open === t.id ? " open" : "")} style={{ "--bar": g.color }} aria-expanded={open === t.id} onClick={() => toggle(t.id)}>
-                  <div className="grow"><b><Caret on={open === t.id} />{t.title}</b>{hasPriority && !t.priority_item_id && <> <Pill color="#A2540A" bg="#FDEBD8">Outside priority</Pill></>}<div className="small muted">Group, {all.length} item, {all.filter(k => k.status === "mastered").length} mastered. {METHODS[t.method]}. {goalText(t)}</div></div>
+                <div id={`t-${t.id}`} className={"item click prow" + (open === t.id ? " open" : "")} style={{ "--bar": barOf(t) }} aria-expanded={open === t.id} onClick={() => toggle(t.id)}>
+                  <div className="grow"><b><Caret on={open === t.id} />{t.title}</b>{hasPriority && !t.priority_item_id && <> <Pill color="#A2540A" bg="#FDEBD8">Outside priority</Pill></>}<div className="small muted">{curName(t)}, group, {all.length} item, {all.filter(k => k.status === "mastered").length} mastered. {METHODS[t.method]}. {goalText(t)}</div></div>
                   {waiting.length > 0 && <button className="btn sm" onClick={e => { e.stopPropagation(); beginAll(waiting); }}>Start teaching all</button>}
                 </div>
                 {open === t.id && <GroupDetail group={t} ctx={ctx} plan={<Plan t={t} />} />}
@@ -265,15 +272,15 @@ export default function ClientTargets({ ctx, sub }) {
               </div>);
           })() : (
             <div key={t.id} className="trow">
-            <div id={`t-${t.id}`} className={"item click prow" + (open === t.id ? " open" : "")} style={{ "--bar": g.color }} aria-expanded={open === t.id} onClick={() => toggle(t.id)}>
+            <div id={`t-${t.id}`} className={"item click prow" + (open === t.id ? " open" : "")} style={{ "--bar": barOf(t) }} aria-expanded={open === t.id} onClick={() => toggle(t.id)}>
               <div className="grow"><b><Caret on={open === t.id} />{t.title}</b>{hasPriority && !t.priority_item_id && <> <Pill color="#A2540A" bg="#FDEBD8">Outside priority</Pill></>}
-                <div className="small muted">{METHODS[t.method]}{activeFor(t)}{t.prompt_hierarchy ? `, ${t.prompt_hierarchy}` : ""}{late(t) ? <b style={{ color: "#C96A0B" }}>, past expected completion</b> : ""}</div></div>
+                <div className="small muted">{curName(t)}, {METHODS[t.method]}{activeFor(t)}{t.prompt_hierarchy ? `, ${t.prompt_hierarchy}` : ""}{late(t) ? <b style={{ color: "#C96A0B" }}>, past expected completion</b> : ""}</div></div>
               {t.status === "pending" && !passed(t) && <button className="btn sm" onClick={e => { e.stopPropagation(); setProbing(t); }}>{probeOf(t) ? "Continue probe" : "Probe"}</button>}
               <Alert t={t} /><Mark t={t} />
             </div>
             {open === t.id && <TargetPanel target={t} ctx={ctx} passed={passed(t)} plan={<Plan t={t} />} />}</div>))}</div>
         </div>
-      )) : <div className="card muted" style={{ marginTop: 14 }}>{ctx.targets.length ? "No matching programs." : "No programs yet. Add a new target or take one from the databank."}</div>}
+      )) : <div className="card muted" style={{ marginTop: 14 }}>{ctx.targets.length ? "No matching targets." : "No targets yet. Add a new target or take one from the databank."}</div>}
       {adding && <TargetEditor mode="client" clientId={ctx.client.id} curricula={ctx.curricula} prompts={ctx.prompts} siblings={ctx.targets}
         onClose={() => setAdding(false)} onSaved={() => { setAdding(false); ctx.reload(); }} />}
       {bank && <FromDatabank ctx={ctx} onClose={() => setBank(false)} onDone={() => { setBank(false); ctx.reload(); }} />}
