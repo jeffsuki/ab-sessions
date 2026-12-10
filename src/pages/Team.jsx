@@ -33,7 +33,7 @@ function AddUser({ onClose, onSaved }) {
 }
 
 export default function Team({ me }) {
-  const state = useLoad(() => run(supabase.from("staff").select("*").order("created_at")), []);
+  const state = useLoad(() => run(supabase.from("staff").select("*").order("created_at")), [], "staff");
   const { error, act } = useAction();
   const [adding, setAdding] = useState(false);
   const isAdmin = me.role === "admin";

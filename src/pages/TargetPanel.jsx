@@ -63,7 +63,7 @@ export default function TargetPanel({ target, ctx, passed, plan }) {
   const state = useLoad(async () => {
     const [hist, lines] = await Promise.all([loadHistory([target.id]), run(supabase.from("phase_lines").select("*").eq("target_id", target.id).order("line_date"))]);
     return { entries: hist[target.id] || [], lines };
-  }, [target.id]);
+  }, [target.id], `target:${target.id}`);
   const cols = recordColumns(target);
   const [mode, setMode] = useState(target.method === "prompting" ? "frequency" : "percentage");
   const [only, setOnly] = useState(null);

@@ -209,7 +209,7 @@ export default function ClientDetail({ clientId, tab: rawTab, sub: rawSub, me })
       run(supabase.from("sessions").select("client_id").eq("client_id", clientId).eq("staff_id", me?.id).limit(1)),
     ]);
     return { client, allowed: canOpenClient(me, client, mine.map(r => r.client_id)), targets, curricula, prompts, staff, assigned: links.map(l => l.staff_id), openSession: open[0]?.id || null };
-  }, [clientId]);
+  }, [clientId], `client:${clientId}`);
   const { busy, error, act } = useAction();
   return (
     <Loader state={state}>{d => {

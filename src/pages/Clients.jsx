@@ -75,7 +75,7 @@ export default function Clients({ me }) {
     ]);
     const count = rows => rows.reduce((m, r) => ({ ...m, [r.client_id]: (m[r.client_id] || 0) + 1 }), {});
     return { clients, active: count(targets), waiting: count(recs), links, staff, mine: [...new Set(mine.map(r => r.client_id))] };
-  }, []);
+  }, [], "clients");
   const [q, setQ] = useState("");
   const [status, setStatusRaw] = useState(() => pref("ab:clients-status", "active"));
   const setStatus = v => { setStatusRaw(v); setQ(""); try { localStorage.setItem("ab:clients-status", v); } catch { /* private mode */ } };

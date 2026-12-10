@@ -6,7 +6,7 @@ import TargetEditor from "./TargetEditor.jsx";
 
 // Small generic editor for simple lookup tables.
 function Lookup({ table, title, intro, fields, order, can }) {
-  const state = useLoad(() => run(supabase.from(table).select("*").order(order)), [table]);
+  const state = useLoad(() => run(supabase.from(table).select("*").order(order)), [table], `repo:${table}`);
   const [edit, setEdit] = useState(null);
   const { busy, error, act } = useAction();
   const blank = Object.fromEntries(fields.map(f => [f.key, f.default ?? ""]));
@@ -63,7 +63,7 @@ function Databank({ sub, can }) {
       run(supabase.from("prompts").select("*").order("sort_order")),
     ]);
     return { targets, curricula, prompts };
-  }, []);
+  }, [], "databank-full");
   const [edit, setEdit] = useState(null);
   const [q, setQ] = useState("");
   const { error, act } = useAction();

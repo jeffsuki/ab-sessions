@@ -85,7 +85,7 @@ export default function Intake() {
       run(supabase.from("priority_programs").select("client_id,status")),
     ]);
     return { clients, assessments, docs, programs };
-  }, []);
+  }, [], "intake");
   const [adding, setAdding] = useState(false);
   const [link, setLink] = useState(null);
   const [make, setMake] = useState(null);

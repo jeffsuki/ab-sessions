@@ -531,3 +531,6 @@ table.recs th.num, table.recs td.num { text-align:center; white-space:nowrap; }
   body.rp-open .rpage { width:210mm; min-height:297mm; margin:0; box-shadow:none; break-after:page; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   body.rp-open .rpage:last-child { break-after:auto; }
 }
+
+.stale { background:#FFF6E0; border:1px solid #F0D48A; color:#7A5B00; border-radius:8px; padding:7px 12px; font-size:13px; margin-bottom:10px; }
+.offbar { background:#7A5B00; color:#fff; font-size:13px; text-align:center; padding:6px 12px; }

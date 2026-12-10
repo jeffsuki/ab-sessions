@@ -8,7 +8,7 @@ import TargetPanel, { ProbePassedPrompt } from "./TargetPanel.jsx";
 import TargetEditor from "./TargetEditor.jsx";
 
 export function FromDatabank({ ctx, onClose, onDone, onPick, title = "Add targets from databank", action = "Add" }) {
-  const state = useLoad(() => run(supabase.from("databank_targets").select("*").order("title")), []);
+  const state = useLoad(() => run(supabase.from("databank_targets").select("*").order("title")), [], "databank");
   const [picked, setPicked] = useState(new Set());
   const [q, setQ] = useState("");
   const [cur, setCur] = useState(null);

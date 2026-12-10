@@ -29,7 +29,11 @@ export async function startSession(client, targets, me) {
   const picked = targets.filter(t => t.kind !== "group" && t.status === "in_acquisition")
     .concat(maint.filter(t => maintenanceDue(t, hist[t.id]?.at(-1)?.date, today)));
   if (!picked.length) throw new Error("No programs are being taught yet. Open the Program tab and mark In acquisition on the targets to include in the session.");
-  const session = await run(supabase.from("sessions").insert({ client_id: client.id, staff_id: me.id, session_date: today }).select().single());
+  // Two therapists pressing Start at the same moment: the database allows one open session per child, the other joins it.
+  const made = await supabase.from("sessions").insert({ client_id: client.id, staff_id: me.id, session_date: today }).select().single();
+  if (made.error?.code === "23505") { const now = await run(supabase.from("sessions").select("id").eq("client_id", client.id).eq("status", "in_progress").limit(1)); if (now.length) return now[0].id; }
+  if (made.error) throw new Error(made.error.message);
+  const session = made.data;
   // Mastered targets come in as a maintenance check: three yes/no probes, whatever their method.
   await run(supabase.from("session_entries").insert(picked.map(t => ({ session_id: session.id, target_id: t.id,
     data: t.status === "mastered" ? { mode: "maintenance", probes: [] } : emptyData(t.method, t.config) }))));
@@ -104,12 +108,17 @@ async function doSync(clientId) {
   if (!missing.length) return 0;
   const ids = [...new Set(missing.map(it => it.databank_target_id).filter(Boolean))];
   const bank = Object.fromEntries((ids.length ? await run(supabase.from("databank_targets").select("*").in("id", ids)) : []).map(b => [b.id, b]));
-  await run(supabase.from("targets").insert(missing.map(it => {
+  const rows = missing.map(it => {
     const b = bank[it.databank_target_id], method = b?.method || "trial";
     return { client_id: clientId, title: b?.title || it.title, curriculum_id: it.curriculum_id || b?.curriculum_id || null, method,
       config: b?.config || defaultConfig(method), prompt_codes: b?.prompt_codes || [], clinical_description: b?.clinical_description || null,
       simplified_description: it.goal, binder_note: it.note || null, priority_item_id: it.id, status: "pending" };
-  })));
+  });
+  // Another user opening the same binder at the same moment may have created some already (one target per goal is enforced
+  // by the database), so on a clash they are added one by one and the ones that exist are skipped.
+  const all = await supabase.from("targets").insert(rows);
+  if (all.error?.code === "23505") { for (const r of rows) { const one = await supabase.from("targets").insert(r); if (one.error && one.error.code !== "23505") throw new Error(one.error.message); } }
+  else if (all.error) throw new Error(all.error.message);
   return missing.length;
 }
 

@@ -456,3 +456,7 @@ create unique index if not exists databank_targets_title_key on public.databank_
 
 -- Caregiver training: the specific skills taught to the parent under each objective, [{ text, status: todo | practising | done }].
 alter table public.caregiver_trainings add column if not exists specifics jsonb not null default '[]'::jsonb;
+
+-- Several users at once: one open session per child, and one target per priority goal (items of a group excepted).
+create unique index if not exists sessions_one_open_per_client on public.sessions (client_id) where status = 'in_progress';
+create unique index if not exists targets_one_per_priority_item on public.targets (priority_item_id) where priority_item_id is not null and group_id is null;

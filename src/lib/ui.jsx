@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { cachePeek, cacheRead, cacheWrite } from "./cache.js";
 import { STATUSES, targetStatusLabel, promptStyle } from "./logic.js";
 
 export const go = path => { window.location.hash = path; };
@@ -14,24 +15,42 @@ export function useHash() {
 }
 
 // Load data with loading/error state. `fn` must return a promise.
-export function useLoad(fn, deps) {
-  const [state, setState] = useState({ data: null, error: "", loading: true });
+// With a `key`, the last result is kept on the device: the screen is drawn from it at once and refreshed in the
+// background, it stays readable when the connection drops, and it refreshes again when the tab regains focus or
+// the connection returns, so changes made by other users show up without a manual reload.
+export function useLoad(fn, deps, key) {
+  const [state, setState] = useState(() => { const hit = key ? cachePeek(key) : undefined; return { data: hit ?? null, error: "", loading: true, stale: false }; });
+  const seq = useRef(0), last = useRef(0), keyRef = useRef(key), fnRef = useRef(fn);
+  fnRef.current = fn; keyRef.current = key;
   const reload = useCallback(() => {
+    const mine = ++seq.current, k = keyRef.current;
+    last.current = Date.now();
     setState(s => ({ ...s, loading: true, error: "" }));
-    return fn().then(
-      data => setState({ data, error: "", loading: false }),
-      e => setState({ data: null, error: e.message || String(e), loading: false })
+    return fnRef.current().then(
+      data => { if (k) cacheWrite(k, data); if (mine === seq.current) setState({ data, error: "", loading: false, stale: false }); },
+      e => { if (mine === seq.current) setState(s => (k && s.data != null ? { ...s, loading: false, stale: true } : { data: null, error: e.message || String(e), loading: false, stale: false })); }
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
-  useEffect(() => { reload(); }, [reload]);
+  useEffect(() => {
+    let live = true;
+    const k = keyRef.current, hit = k ? cachePeek(k) : undefined;
+    setState(s => (hit !== undefined ? { ...s, data: hit } : s.data != null && k ? { ...s, data: null } : s));
+    if (k && hit === undefined) cacheRead(k).then(d => { if (live && d !== undefined) setState(s => (s.data == null ? { ...s, data: d } : s)); });
+    reload();
+    if (!k) return () => { live = false; };
+    const again = () => { if (document.visibilityState === "visible" && Date.now() - last.current > 20000) reload(); };
+    const online = () => reload();
+    window.addEventListener("focus", again); document.addEventListener("visibilitychange", again); window.addEventListener("online", online);
+    return () => { live = false; window.removeEventListener("focus", again); document.removeEventListener("visibilitychange", again); window.removeEventListener("online", online); };
+  }, [reload]);
   return { ...state, reload };
 }
 
 export function Loader({ state, children }) {
-  if (state.error) return <div className="err">Could not load: {state.error}</div>;
-  if (state.loading && !state.data) return <div className="muted" style={{ padding: 30, textAlign: "center" }}>Loading…</div>;
-  return children(state.data);
+  if (state.error) return <div className="err">Could not load: {state.error} <a onClick={state.reload}>Try again</a></div>;
+  if (state.data == null) return state.loading ? <div className="muted" style={{ padding: 30, textAlign: "center" }}>Loading…</div> : null;
+  return <>{state.stale && <div className="stale" role="status">No connection. Showing the last saved copy from this device. <a onClick={state.reload}>Try again</a></div>}{children(state.data)}</>;
 }
 
 export function Field({ label, children }) {
