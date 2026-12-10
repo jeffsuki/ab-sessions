@@ -162,6 +162,19 @@ try:
         with page.expect_download(timeout=20000) as dl:
             page.get_by_role("button", name="Download Word").click()
         dl.value.save_as(f"{shots}/smoke_report.docx")
+        # preview of the PDF: A4 pages with the same content, printable on its own
+        page.get_by_role("button", name="Preview PDF").click()
+        pv = page.locator(".rpv")
+        expect(pv.locator(".rpage").first).to_contain_text("Laporan perkembangan")
+        expect(pv.locator(".rpage", has_text="Sudah meminta secara mandiri.").locator(".rp-chart svg")).to_be_visible()
+        assert pv.locator(".rpage").count() >= 3
+        page.screenshot(path=f"{shots}/report-preview.png")
+        page.emulate_media(media="print")
+        assert page.evaluate("getComputedStyle(document.getElementById('root')).display") == "none" and pv.locator(".rpv-bar").is_hidden()
+        page.pdf(path=f"{shots}/report-preview.pdf", format="A4", print_background=True)
+        page.emulate_media(media="screen")
+        page.get_by_role("button", name="Close preview").click()
+        expect(page.locator(".rpv")).to_have_count(0)
 
         # bad signal: keep typing, reload the page, nothing is lost, then it syncs
         page.evaluate("sessionStorage.setItem('__offline', '1')")

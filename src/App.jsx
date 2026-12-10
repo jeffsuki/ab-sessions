@@ -117,7 +117,7 @@ export default function App() {
   const parts = hash.split("/").filter(Boolean); // e.g. ["clients", id, tab, sub]
   const top = parts[0] || "clients";
   if (top === "session" && parts[1]) return <SessionBoard sessionId={parts[1]} me={me} />;
-  if (top === "report" && parts[2]) return <ReportEditor clientId={parts[1]} reportId={parts[2]} me={me} />;
+  if (top === "report" && parts[2]) return <ReportEditor key={parts[3] || "edit"} clientId={parts[1]} reportId={parts[2]} me={me} startPreview={parts[3] === "preview"} />;
 
   // The page listing every child's assessments is for supervisors and admins only.
   const spv = isSpv(me);

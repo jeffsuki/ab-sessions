@@ -6,6 +6,7 @@ import { loadHistory, downloadBlob } from "../lib/data.js";
 import { chartSvg, targetChart } from "../lib/chart.js";
 import { LocalFirst, draftKey, readDraft, writeDraft } from "../lib/localFirst.js";
 import logoUrl from "../assets/logo.png";
+import ReportPreview from "./ReportPreview.jsx";
 
 const FIELDS = ["id", "client_id", "title", "date_from", "date_to", "status", "body", "created_by", "published_at"];
 const pick = row => Object.fromEntries(FIELDS.map(k => [k, row[k] ?? null]));
@@ -36,7 +37,7 @@ const SYNC_TEXT = {
   offline: "Saved on this device, waiting for signal",
 };
 
-export default function ReportEditor({ clientId, reportId, me }) {
+export default function ReportEditor({ clientId, reportId, me, startPreview }) {
   const key = draftKey("report", reportId);
   const state = useLoad(async () => {
     const local = readDraft(key);
@@ -63,10 +64,11 @@ export default function ReportEditor({ clientId, reportId, me }) {
     return { snap, value, dirty, recovered: unsent && !!server, offlineOpen };
   }, [clientId, reportId]);
 
-  return <Loader state={state}>{d => <Editor key={reportId} d={d} draftKeyName={key} clientId={clientId} />}</Loader>;
+  return <Loader state={state}>{d => <Editor key={reportId} d={d} draftKeyName={key} clientId={clientId} startPreview={startPreview} />}</Loader>;
 }
 
-function Editor({ d, draftKeyName, clientId }) {
+function Editor({ d, draftKeyName, clientId, startPreview }) {
+  const [preview, setPreview] = useState(!!startPreview);
   const { client, targets, curricula, therapists } = d.snap;
   const [v, setV] = useState(d.value);
   const [sync, setSync] = useState(d.dirty ? "pending" : "synced");
@@ -143,9 +145,12 @@ function Editor({ d, draftKeyName, clientId }) {
         <button className="btn sm" onClick={() => go(`/clients/${clientId}/reports`)}>Back to client</button>
         <div className="grow"><b>{v.title || "Untitled report"}</b>
           <div className="sub" role="status">{client.full_name}, {v.status === "published" ? "Published" : "Draft"}, <span className={"sync " + sync}>{SYNC_TEXT[sync]}</span></div></div>
+        <button className="btn sm" onClick={() => setPreview(true)}>Preview PDF</button>
         <button className="btn sm" disabled={busy} onClick={download}>{busy ? "Processing" : "Download Word"}</button>
         <button className="btn gold" onClick={publish}>{v.status === "published" ? "Return to draft" : "Publish"}</button>
       </div>
+      {preview && <ReportPreview client={client} report={v} targets={included} history={hist.data} curricula={curricula} therapists={therapists}
+        onClose={() => { setPreview(false); if (startPreview) go(`/clients/${clientId}/reports`); }} />}
       {error && <div className="err" style={{ margin: 12 }}>{error}</div>}
       {d.recovered && <div className="info" style={{ margin: 12 }}>Unsent writing was restored from this device.</div>}
       {d.offlineOpen && <div className="info" style={{ margin: 12 }}>No signal right now. You can keep writing, and the report is sent automatically when the signal is back.</div>}

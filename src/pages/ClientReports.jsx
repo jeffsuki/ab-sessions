@@ -32,7 +32,8 @@ export default function ClientReports({ ctx }) {
               <td>{r.status === "published" ? <Pill color="#3F7613" bg="#EDF7DF">Published</Pill> : <Pill color="#55657A" bg="#EAEFF5">Draft</Pill>}
                 {r.unsent && <> <Pill color="#A2540A" bg="#FDEBD8">Not sent</Pill></>}</td>
               <td>{fmtDate(r.date_from)} – {fmtDate(r.date_to)}</td><td>{staff[r.created_by] || "-"}</td><td>{fmtDate(r.updated_at)}</td>
-              <td style={{ textAlign: "right", whiteSpace: "nowrap" }}><button className="btn sm" onClick={() => go(`/report/${clientId}/${r.id}`)}>Open</button>{" "}
+              <td style={{ textAlign: "right", whiteSpace: "nowrap" }}><button className="btn sm" onClick={() => go(`/report/${clientId}/${r.id}/preview`)}>Preview PDF</button>{" "}
+                <button className="btn sm" onClick={() => go(`/report/${clientId}/${r.id}`)}>Open</button>{" "}
                 <button className="btn sm danger" onClick={() => remove(r)}>Delete</button></td></tr>))}</tbody>
         </table></div>
       ) : <div className="card muted">No reports for this client yet.</div>)}
