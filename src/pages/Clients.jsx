@@ -68,13 +68,13 @@ export default function Clients({ me }) {
     const [clients, targets, recs, links, staff, mine] = await Promise.all([
       run(supabase.from("clients").select("*").order("full_name")),
       run(supabase.from("targets").select("client_id,status").eq("status", "in_acquisition")),
-      run(supabase.from("recommendations").select("client_id,status").eq("status", "new")),
+      run(supabase.from("recommendations").select("client_id,status,kind").eq("status", "new")),
       run(supabase.from("client_staff").select("client_id,staff_id")),
       run(supabase.from("staff").select("id,full_name").order("full_name")),
       isSpv(me) ? Promise.resolve([]) : run(supabase.from("sessions").select("client_id").eq("staff_id", me?.id)),
     ]);
     const count = rows => rows.reduce((m, r) => ({ ...m, [r.client_id]: (m[r.client_id] || 0) + 1 }), {});
-    return { clients, active: count(targets), waiting: count(recs), links, staff, mine: [...new Set(mine.map(r => r.client_id))] };
+    return { clients, active: count(targets), waiting: count(recs), mfail: count(recs.filter(r => r.kind === "maintenance_failed")), links, staff, mine: [...new Set(mine.map(r => r.client_id))] };
   }, [], "clients");
   const [q, setQ] = useState("");
   const [status, setStatusRaw] = useState(() => pref("ab:clients-status", "active"));
@@ -93,7 +93,7 @@ export default function Clients({ me }) {
           <div className="seg">{[["card", "Card"], ["table", "Table"]].map(([k, v]) => <button key={k} className={view === k ? "on" : ""} onClick={() => setView(k)}>{v}</button>)}</div></div>
         <button className="btn primary" onClick={() => setAdding(true)}>Add client</button>
       </div>
-      <Loader state={state}>{({ clients, active, waiting, links, staff, mine }) => {
+      <Loader state={state}>{({ clients, active, waiting, mfail = {}, links, staff, mine }) => {
         const names = Object.fromEntries(staff.map(s => [s.id, s.full_name]));
         const team = id => links.filter(l => l.client_id === id).map(l => names[l.staff_id]).filter(Boolean);
         const text = q.trim();
@@ -137,6 +137,7 @@ export default function Clients({ me }) {
                   <StatusTag status={c.status} />
                   {c.status !== "pending" && c.status !== "assessment_only" && <span className="muted">{active[c.id] || 0} programs running</span>}
                   {waiting[c.id] > 0 && <span className="pill flag">{waiting[c.id]} need a decision</span>}
+                  {mfail[c.id] > 0 && <span className="palert" style={{ cursor: "inherit" }}>{mfail[c.id]} maintenance failed</span>}
                 </div>
                 <div className="row small ther" style={{ marginTop: 8, gap: 4 }}>{team(c.id).length ? team(c.id).map(n => <span key={n} className="ttag">{n}</span>) : <span className="muted">No therapist yet</span>}</div>
               </div>

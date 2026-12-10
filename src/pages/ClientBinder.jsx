@@ -16,6 +16,9 @@ function Maintenance({ ctx }) {
   const ids = tracked.map(t => t.id).join(",");
   const from = `${month}-01`, to = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);
   const state = useLoad(() => loadHistory(ids ? ids.split(",") : [], { from, to }), [ids, month]);
+  // Checks that were due in a session but not done, with the reason the therapist gave.
+  const skips = useLoad(async () => { const rows = ids ? await run(supabase.from("session_entries").select("target_id,data,updated_at").in("target_id", ids.split(",")).eq("recorded", false)) : [];
+    const m = {}; rows.filter(r => r.data?.skip_reason).sort((a, b) => (a.updated_at < b.updated_at ? -1 : 1)).forEach(r => { (m[r.target_id] ||= []).push(r.data.skip_reason); }); return m; }, [ids]);
   const group = Object.fromEntries(targets.filter(t => t.kind === "group").map(t => [t.id, t.title]));
   return (
     <div className="card">
@@ -23,7 +26,7 @@ function Maintenance({ ctx }) {
       <p className="small muted">Each check is 3 probes and must be 100%. Pass: move to {MAINT_STEPS.map(s => s.label).join(", ")}, then maintained. Fail: the target is re-opened with the phase line RE-OPEN TARGET. Checks are recorded in the session, so this table fills itself in.</p>
       <div className="row small" style={{ marginBottom: 10 }}><span className="mchip pass">Exactly 100%</span><span className="mchip fail">Below 100%</span></div>
       <Loader state={state}>{hist => tracked.length ? <table className="t binder">
-        <thead><tr><th>Maintained</th><th>No</th><th>Program</th><th>Checks this month</th><th>Current schedule</th><th>Next check</th></tr></thead>
+        <thead><tr><th>Maintained</th><th>No</th><th>Program</th><th>Checks this month</th><th>Not done</th><th>Current schedule</th><th>Next check</th></tr></thead>
         <tbody>{tracked.map((t, i) => {
           const checks = (hist[t.id] || []).filter(e => e.data?.mode === "maintenance");
           return (
@@ -31,6 +34,7 @@ function Maintenance({ ctx }) {
               <td>{t.maintained_at ? <Pill color="#3F7613" bg="#EDF7DF">Maintained {fmtDate(t.maintained_at)}</Pill> : "-"}</td><td>{i + 1}</td>
               <td><a onClick={() => go(`/clients/${client.id}/program/${t.id}`)}><b>{t.group_id ? `${group[t.group_id] || "Group"}: ${t.title}` : t.title}</b></a></td>
               <td>{checks.length ? <div className="row" style={{ gap: 6 }}>{checks.map(e => <span key={e.id} className={"mchip " + (e.success ? "pass" : "fail")} title={metric(t, e.data).display}>{fmtDate(e.date)}</span>)}</div> : <span className="muted">No checks yet</span>}</td>
+              <td>{skips.data?.[t.id]?.length ? <span style={{ color: "#C96A0B", fontWeight: 600 }}>{skips.data[t.id].length}x<div className="small muted" style={{ fontWeight: 400 }}>last: {skips.data[t.id].at(-1)}</div></span> : "-"}</td>
               <td>{t.status !== "mastered" ? <StatusPill status={t.status} /> : maintenanceLabel(t.maintenance)}{t.maintenance?.last_result === "fail" && t.status !== "mastered" && <div className="small muted">Re-open</div>}</td>
               <td>{t.status === "mastered" && t.maintenance?.next_due ? <span style={t.maintenance.next_due <= todayStr() ? { color: "#C96A0B", fontWeight: 600 } : null}>{fmtDate(t.maintenance.next_due)}</span> : "-"}</td>
             </tr>);

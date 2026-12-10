@@ -366,6 +366,23 @@ export function dataFromCounts(target, data, counts) {
   }
 }
 
+// ── Maintenance checks in a session ─────────────────────────────────────────────
+export const MAINT_SKIP_REASONS = ["No time left", "Child unwell or not cooperating", "Materials not available", "Other"];
+const dayGap = (a, b) => Math.round((new Date(a + "T00:00:00Z") - new Date(b + "T00:00:00Z")) / 86400000);
+// "Due today", "3 days overdue", or "Extra check" when it was added before its date.
+export function maintenanceDueText(m, today) {
+  if (!m?.next_due) return "Due";
+  const d = dayGap(today, m.next_due);
+  return d === 0 ? "Due today" : d > 0 ? `${d} day${d === 1 ? "" : "s"} overdue` : `Extra check, due ${fmtDate(m.next_due)}`;
+}
+// What ending the session will do with a maintenance check, in plain words.
+export function maintenanceOutcome(m, pass, today) {
+  const r = advanceMaintenance(m, pass, today);
+  if (!pass) return "Failed: the supervisor is asked whether to re-open the target";
+  if (r.maintained) return "Passed: maintained, no more checks";
+  return `Passed: next check ${fmtDate(r.maintenance.next_due)} (${MAINT_STEPS[r.maintenance.step].label.toLowerCase()})`;
+}
+
 // ── Probe passed ───────────────────────────────────────────────────────────────
 // A target whose probe was all correct can be closed as "[PROBE OUT] Mastered": no teaching, no maintenance checks.
 export const probePassed = probe => !!probe && probeStatus(probe.items) === "probe_out";

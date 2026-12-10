@@ -540,3 +540,12 @@ table.recs th.num, table.recs td.num { text-align:center; white-space:nowrap; }
 button.ptag { cursor:pointer; text-decoration:underline; }
 .pgate { border:1px dashed #9A8AC2; background:#F6F3FB; border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:8px; margin-top:8px; }
 .pnote { margin:12px; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; justify-content:space-between; }
+
+/* maintenance checks in a session: their own block, shown first */
+.board-h { grid-column:1 / -1; font-weight:700; font-size:14px; color:var(--ink); padding:2px 2px 0; }
+.board-h span { font-weight:400; font-size:12px; color:var(--muted); margin-left:8px; }
+.board-h.mt { color:#0E7C74; }
+.bcard.mt { border-top-color:#2AB1A8; background:#F4FBFA; min-height:0; }
+.rail-item.mt { border-left:4px solid #2AB1A8; border-radius:4px 12px 12px 4px; }
+.mnote { font-size:12px; color:#0E7C74; margin-top:4px; } .mnote b { font-weight:700; }
+.mfail { color:#C53030; font-weight:600; margin-top:2px; }

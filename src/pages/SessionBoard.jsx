@@ -4,7 +4,7 @@ import { supabase, run } from "../supabase.js";
 import { useLoad, Loader, Modal, Field, StatusPill, Shape, go, useAction } from "../lib/ui.jsx";
 import { ProbePassedPrompt } from "./TargetPanel.jsx";
 import { ProbeGoal } from "./ClientTargets.jsx";
-import { METHODS, metric, goalText, fmtSeconds, fmtDate, MAINT_PROBES, maintenanceLabel, promptFill, promptStyle, probePassed, probeState, PROBE_STATE } from "../lib/logic.js";
+import { METHODS, metric, goalText, fmtSeconds, fmtDate, MAINT_PROBES, maintenanceLabel, promptFill, promptStyle, probePassed, probeState, PROBE_STATE, MAINT_SKIP_REASONS, maintenanceDueText, maintenanceOutcome } from "../lib/logic.js";
 import { endSession } from "../lib/data.js";
 
 // `start` lives in the session screen so a running timer survives switching targets.
@@ -188,15 +188,16 @@ const IcoNote = () => <svg viewBox="0 0 20 20" width="18" height="18" fill="none
 export default function SessionBoard({ sessionId, me }) {
   const state = useLoad(async () => {
     const session = await run(supabase.from("sessions").select("*").eq("id", sessionId).single());
-    const [client, targets, entries, codes, curricula, probes] = await Promise.all([
+    const [client, targets, entries, codes, curricula, probes, recs] = await Promise.all([
       run(supabase.from("clients").select("*").eq("id", session.client_id).single()),
       run(supabase.from("targets").select("*").eq("client_id", session.client_id)),
       run(supabase.from("session_entries").select("*").eq("session_id", sessionId)),
       run(supabase.from("behavior_codes").select("*").order("code")),
       run(supabase.from("curricula").select("*")),
       run(supabase.from("probes").select("*").eq("client_id", session.client_id)),
+      run(supabase.from("recommendations").select("target_id,kind").eq("client_id", session.client_id).eq("status", "new")),
     ]);
-    return { session, client, targets, entries, codes, curricula, probes, passed: new Set(probes.filter(p => p.target_id && probePassed(p)).map(p => p.target_id)) };
+    return { session, client, targets, entries, codes, curricula, probes, failed: new Set(recs.filter(r => r.kind === "maintenance_failed").map(r => r.target_id)), passed: new Set(probes.filter(p => p.target_id && probePassed(p)).map(p => p.target_id)) };
   }, [sessionId]);
   const [entries, setEntries] = useState(null);
   const [note, setNote] = useState("");
@@ -271,16 +272,24 @@ export default function SessionBoard({ sessionId, me }) {
   const logAct = text => { local.current.log = [...local.current.log, { at: new Date().toISOString(), text }].slice(-300); saveLocal(); setLog(local.current.log); };
 
   return (
-    <Loader state={state}>{({ session, client, targets, codes, curricula, passed, probes }) => {
+    <Loader state={state}>{({ session, client, targets, codes, curricula, passed, probes, failed }) => {
       if (!entries) return null;
       const ro = session.status === "completed";
       const byId = Object.fromEntries(targets.map(t => [t.id, t]));
       const cur = Object.fromEntries(curricula.map(c => [c.id, c]));
-      const shown = entries.filter(e => byId[e.target_id]);
+      // Maintenance checks come first: they are done cold, before any teaching.
+      const isMaint = en => en.data?.mode === "maintenance";
+      const shown = entries.filter(e => byId[e.target_id]).sort((a, b) => Number(isMaint(b)) - Number(isMaint(a)));
+      const nMaint = shown.filter(isMaint).length;
+      // A due check that was not done needs a reason before the session can end; it stays due for the next session.
+      const missed = shown.filter(en => isMaint(en) && !(en.recorded && metric(byId[en.target_id], en.data).hasData));
+      const maintNote = (tt, en) => isMaint(en) ? <div className="mnote"><b>{maintenanceDueText(tt.maintenance, session.session_date)}</b>, {maintenanceLabel(tt.maintenance).toLowerCase()}
+        {failed.has(tt.id) && <div className="mfail">Failed the last check. Waiting for the supervisor to decide on re-opening.</div>}</div> : null;
       const idx = Math.min(active, Math.max(0, shown.length - 1));
       const e = shown[idx], t = e && byId[e.target_id], m = e && metric(t, e.data);
       const finish = () => act(async () => {
         if (Object.values(timers).some(Boolean)) throw new Error("A timer is still running. Stop it first so the duration is saved.");
+        if (missed.some(en => !en.data?.skip_reason)) throw new Error("Choose a reason for each maintenance check that was not done.");
         await flush();
         await endSession({ ...session, note }, latest.current, byId);
         removeDraft(localKey);
@@ -335,7 +344,7 @@ export default function SessionBoard({ sessionId, me }) {
         const tap = (tile, dir) => { patch(en.id, { data: dir > 0 ? tile.inc() : tile.dec() }); logAct(`${name}: ${tile.name} ${dir > 0 ? "+1" : "−1"}`); };
         const go2 = i => setPages(ps => ({ ...ps, [b.group]: (i + b.entries.length) % b.entries.length }));
         return (
-          <section key={b.group || en.id} className={"bcard" + (en.recorded ? "" : " off")} style={{ "--c": cur[(group || tt).curriculum_id]?.color || "#C3CCD8" }}>
+          <section key={b.group || en.id} className={"bcard" + (en.recorded ? "" : " off") + (isMaint(en) ? " mt" : "")} style={{ "--c": cur[(group || tt).curriculum_id]?.color || "#C3CCD8" }}>
             <div className="bcard-bar">
               <button className="ic" aria-label={`Detail ${name}`} onClick={() => setModal({ detail: tt, group })}><IcoInfo /></button>
               <button className={"ic" + (en.comment ? " dot" : "")} aria-label={`Comment ${name}`} onClick={() => setOpenNote(openNote === en.id ? null : en.id)}><IcoNote /></button>
@@ -344,7 +353,7 @@ export default function SessionBoard({ sessionId, me }) {
             <div className="bcard-body">
               <div className="small muted">{cur[(group || tt).curriculum_id]?.name || "No curriculum"}{tt.status === "mastered" && ", maintenance"}</div>
               <b className="bcard-t">{group ? group.title : tt.title}</b>
-              {alertFor(tt)}{probeTag(tt, en)}
+              {alertFor(tt)}{probeTag(tt, en)}{maintNote(tt, en)}
               {group && <div className="bcard-item"><button className="ic" aria-label="Previous item" onClick={() => go2(page - 1)}>‹</button><span>{tt.title}</span><button className="ic" aria-label="Next item" onClick={() => go2(page + 1)}>›</button></div>}
               {openNote === en.id && <textarea className="input" style={{ margin: 0, minHeight: 60 }} autoFocus placeholder="Comment for this target" value={en.comment || ""} disabled={ro} onChange={ev => patch(en.id, { comment: ev.target.value })} />}
               {!en.recorded ? <div className="small muted bcard-skip">Skipped this session</div>
@@ -392,7 +401,10 @@ export default function SessionBoard({ sessionId, me }) {
               <button role="tab" aria-selected={tab === "comments"} className={tab === "comments" ? "on" : ""} onClick={() => setTab("comments")}>Comments</button>
             </div>
             {tab === "targets" && <div className="board">
-              {blocks.map(boardCard)}
+              {nMaint > 0 && <div className="board-h mt">Maintenance checks ({nMaint}) <span>Do these first, before teaching. No prompts, 3 probes.</span></div>}
+              {blocks.filter(b => isMaint(b.entries[0])).map(boardCard)}
+              {nMaint > 0 && blocks.some(b => !isMaint(b.entries[0])) && <div className="board-h">Teaching targets</div>}
+              {blocks.filter(b => !isMaint(b.entries[0])).map(boardCard)}
               {!shown.length && <div className="card muted">No targets in this session yet. Choose Add target.</div>}
             </div>}
             {tab === "comments" && <div className="board-notes">
@@ -406,9 +418,9 @@ export default function SessionBoard({ sessionId, me }) {
             <nav className="rail" aria-label="Targets in this session">{shown.map((en, i) => {
               const tt = byId[en.target_id], mm = metric(tt, en.data);
               return (
-                <button key={en.id} className={"rail-item" + (i === idx ? " on" : "") + (en.recorded ? "" : " skip")} onClick={() => setActive(i)}>
+                <button key={en.id} className={"rail-item" + (i === idx ? " on" : "") + (en.recorded ? "" : " skip") + (isMaint(en) ? " mt" : "")} onClick={() => setActive(i)}>
                   <span className={"mark" + (en.recorded && mm.hasData ? (mm.success ? " hit" : " has") : "")} />
-                  <span><b>{tt.group_id && byId[tt.group_id] ? `${byId[tt.group_id].title}: ${tt.title}` : tt.title}</b><span className="res">{timers[en.id] ? "Timer running" : !en.recorded ? "Skipped" : mm.hasData ? mm.display : "No data yet"}</span></span>
+                  <span><b>{tt.group_id && byId[tt.group_id] ? `${byId[tt.group_id].title}: ${tt.title}` : tt.title}</b><span className="res">{isMaint(en) ? "Maintenance. " : ""}{timers[en.id] ? "Timer running" : !en.recorded ? "Skipped" : mm.hasData ? mm.display : "No data yet"}</span></span>
                 </button>);
             })}</nav>
             {e ? (
@@ -417,7 +429,7 @@ export default function SessionBoard({ sessionId, me }) {
                   <div className="row small muted" style={{ gap: 6 }}><span className="cdot" style={{ background: cur[t.curriculum_id]?.color || "#C3CCD8" }} />{cur[t.curriculum_id]?.name || "No curriculum"}, {METHODS[t.method]}{t.status === "mastered" && ", maintenance"}</div>
                   <h1>{t.title}</h1>
                   <div className="small muted">Criteria: {goalText(t)}</div>
-                  {alertFor(t)}{probeTag(t, e)}
+                  {alertFor(t)}{probeTag(t, e)}{maintNote(t, e)}
                 </div>
                 {gate(t, e) || body(e, t, m)}
                 <div className="focus-nav">
@@ -437,7 +449,11 @@ export default function SessionBoard({ sessionId, me }) {
             {error && <div className="err">{error}</div>}
             <table className="t" style={{ marginBottom: 12 }}><tbody>{shown.map(en => { const tt = byId[en.target_id], mm = metric(tt, en.data); const saved = en.recorded && mm.hasData; return (
               <tr key={en.id}><td><b>{tt.group_id && byId[tt.group_id] ? `${byId[tt.group_id].title}: ${tt.title}` : tt.title}</b></td><td>{saved ? mm.display : <span className="muted">{en.recorded ? "No data, not saved" : "Skipped"}</span>}</td>
-                <td>{saved && (mm.success ? <span style={{ color: "var(--ok)", fontWeight: 600 }}>Met</span> : "Not yet")}</td></tr>); })}</tbody></table>
+                <td>{isMaint(en) ? (saved ? <span style={{ color: mm.success ? "var(--ok)" : "#C53030", fontWeight: 600 }}>{maintenanceOutcome(tt.maintenance, mm.success, session.session_date)}</span>
+                    : <select className="cellin" aria-label={`Why was ${tt.title} not checked`} value={en.data?.skip_reason || ""} onChange={ev => patch(en.id, { data: { ...en.data, skip_reason: ev.target.value } })}>
+                        <option value="">Maintenance not done. Why?</option>{MAINT_SKIP_REASONS.map(r => <option key={r}>{r}</option>)}</select>)
+                  : saved && (mm.success ? <span style={{ color: "var(--ok)", fontWeight: 600 }}>Met</span> : "Not yet")}</td></tr>); })}</tbody></table>
+            {missed.length > 0 && <p className="small muted" style={{ marginTop: -4 }}>A maintenance check that is not done stays due for the next session.</p>}
             <Field label="Session notes"><textarea value={note} onChange={ev => changeNote(ev.target.value)} placeholder="The child's condition, things the next therapist should know" /></Field>
             <button className="btn green lg" disabled={busy} onClick={finish}>{busy ? "Saving" : "Save and end session"}</button>
           </Modal>}

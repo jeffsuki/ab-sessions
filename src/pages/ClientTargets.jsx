@@ -172,7 +172,9 @@ export default function ClientTargets({ ctx, sub }) {
   // Rows come from the published priority program; nothing is typed twice.
   const pri = useLoad(async () => {
     if (await syncPriorityTargets(ctx.client.id)) await ctx.reload();
-    return { probes: await run(supabase.from("probes").select("*").eq("client_id", ctx.client.id).order("created_at", { ascending: false })) };
+    const [probes, recs] = await Promise.all([run(supabase.from("probes").select("*").eq("client_id", ctx.client.id).order("created_at", { ascending: false })),
+      run(supabase.from("recommendations").select("target_id,kind").eq("client_id", ctx.client.id).eq("status", "new"))]);
+    return { probes, failed: recs.filter(r => r.kind === "maintenance_failed").map(r => r.target_id) };
   }, [ctx.client.id]);
   const [probing, setProbing] = useState(null);
   const { error: beginError, act: beginAct } = useAction();
@@ -195,6 +197,8 @@ export default function ClientTargets({ ctx, sub }) {
   const ProbeTag = ({ t }) => { const st = PROBE_STATE[pState(t)]; return <Pill color={st.color} bg={st.bg}>{st.label}</Pill>; };
   // Small red reminder: the probe was all correct but the target has not been closed as mastered.
   const Alert = ({ t }) => passed(t) && t.status !== "mastered" ? <button className="palert" title="The probe was successful. Click to change the status to mastered." onClick={e => { e.stopPropagation(); setAsking(t); }}>Probe passed</button> : null;
+  // Red reminder: a maintenance check failed and the supervisor has not yet decided whether to re-open the target.
+  const MFail = ({ t }) => (pri.data?.failed || []).includes(t.id) ? <button className="palert" title="A maintenance check failed. Open the Overview to decide whether to re-open this target." onClick={e => { e.stopPropagation(); go(`/clients/${ctx.client.id}/overview`); }}>Maintenance failed, needs decision</button> : null;
   const Mark = ({ t }) => !["pending", "in_acquisition"].includes(t.status)
     ? <StatusPill status={t.status} target={t} />
     : <select className={"cellin mark " + t.status} aria-label={`Status ${t.title}`} value={t.status} onClick={stop}
@@ -267,7 +271,7 @@ export default function ClientTargets({ ctx, sub }) {
                 {shown.map(k => (<div key={k.id}>
                   <div id={`t-${k.id}`} className={"item click sub" + (open === k.id ? " open" : "")} aria-expanded={open === k.id} onClick={() => toggle(k.id)}>
                     <div className="grow"><b><Caret on={open === k.id} />{k.title}</b></div>
-                    <ProbeTag t={k} /><Alert t={k} /><Mark t={k} />
+                    <ProbeTag t={k} /><Alert t={k} /><MFail t={k} /><Mark t={k} />
                   </div>
                   {open === k.id && <TargetPanel target={k} ctx={ctx} passed={passed(k)} pstate={pState(k)} />}</div>))}
               </div>);
@@ -277,7 +281,7 @@ export default function ClientTargets({ ctx, sub }) {
               <div className="grow"><b><Caret on={open === t.id} />{t.title}</b>{hasPriority && !t.priority_item_id && <> <Pill color="#A2540A" bg="#FDEBD8">Outside priority</Pill></>}
                 <div className="small muted">{curName(t)}, {METHODS[t.method]}{activeFor(t)}{t.prompt_hierarchy ? `, ${t.prompt_hierarchy}` : ""}{late(t) ? <b style={{ color: "#C96A0B" }}>, past expected completion</b> : ""}</div></div>
               {t.status === "pending" && !passed(t) && <button className="btn sm" onClick={e => { e.stopPropagation(); setProbing(t); }}>{probeOf(t) ? "Continue probe" : "Probe"}</button>}
-              <ProbeTag t={t} /><Alert t={t} /><Mark t={t} />
+              <ProbeTag t={t} /><Alert t={t} /><MFail t={t} /><Mark t={t} />
             </div>
             {open === t.id && <TargetPanel target={t} ctx={ctx} passed={passed(t)} pstate={pState(t)} plan={<Plan t={t} />} />}</div>))}</div>
         </div>
