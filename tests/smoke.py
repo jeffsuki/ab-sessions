@@ -443,11 +443,7 @@ try:
         page.get_by_role("button", name="Save").click()
         expect(page.locator("table.binder")).to_contain_text("Manding di rumah")
         expect(page.get_by_text("Next training due by")).to_be_visible()
-        page.goto(f"{base}/clients/{cid0}/binder/schedule")
-        page.get_by_role("button", name="Add activity").click()
-        page.get_by_label("Activity 1").fill("Pairing"); page.get_by_label("Duration 1").fill("15")
-        page.get_by_role("button", name="Save schedule").click()
-        page.wait_for_function("(window.__db.clients.find(c => c.full_name === 'Klien Uji').profile.schedule || []).length === 1")
+        expect(page.locator(".subnav")).not_to_contain_text("Session schedule")
         # binder part 3: a maintenance check is three probes; a pass moves the target along the schedule
         m = page.evaluate("(() => { const t = window.__db.targets.find(t => t.status === 'mastered' && t.client_id === '%s'); return t && { id: t.id, title: t.title, m: t.maintenance }; })()" % cid0)
         assert m and m["m"]["enabled"] and m["m"]["step"] == 0 and m["m"]["next_due"], m

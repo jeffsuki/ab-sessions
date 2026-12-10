@@ -6,36 +6,7 @@ import { fmtDate, todayStr, quarterOf, quarterRange, inQuarter, monthName, PROMP
 import { loadHistory } from "../lib/data.js";
 import TargetEditor from "./TargetEditor.jsx";
 
-export const PARTS = { schedule: "Session schedule", maintenance: "Maintenance", caregiver: "Caregiver training", probe: "Probe history" };
-
-// Part 2. A typical session's activities.
-function Schedule({ ctx }) {
-  const { client } = ctx;
-  const [rows, setRows] = useState(() => client.profile?.schedule || []);
-  const [dirty, setDirty] = useState(false);
-  const { busy, error, act } = useAction();
-  const set = (i, k, v) => { setRows(rs => rs.map((r, j) => (j === i ? { ...r, [k]: v } : r))); setDirty(true); };
-  const total = rows.reduce((s, r) => s + (Number(r.minutes) || 0), 0);
-  const save = () => act(async () => { await run(supabase.from("clients").update({ profile: { ...(client.profile || {}), schedule: rows.filter(r => (r.activity || "").trim()) } }).eq("id", client.id)); setDirty(false); await ctx.reload(); });
-  return (
-    <div className="card">
-      <h2>Schedule of one session</h2>
-      <p className="small muted">The order of activities, usually the same all week. Update it monthly by overwriting the old one.</p>
-      {error && <div className="err">{error}</div>}
-      <table className="t binder"><thead><tr><th>Activities</th><th style={{ width: 120 }}>Duration (minutes)</th><th>Notes</th><th /></tr></thead>
-        <tbody>{rows.map((r, i) => (
-          <tr key={i}><td><input className="cellin" aria-label={`Activity ${i + 1}`} value={r.activity || ""} onChange={e => set(i, "activity", e.target.value)} /></td>
-            <td><input className="cellin" type="number" min="0" aria-label={`Duration ${i + 1}`} value={r.minutes ?? ""} onChange={e => set(i, "minutes", e.target.value)} /></td>
-            <td><input className="cellin" aria-label={`Note ${i + 1}`} value={r.note || ""} onChange={e => set(i, "note", e.target.value)} /></td>
-            <td style={{ textAlign: "right" }}><button className="btn sm danger" onClick={() => { setRows(rs => rs.filter((_, j) => j !== i)); setDirty(true); }}>Delete</button></td></tr>))}
-          <tr><td><b>Total duration</b></td><td><b>{total} minutes</b></td><td /><td /></tr></tbody></table>
-      <div className="row" style={{ marginTop: 12 }}>
-        <button className="btn" onClick={() => { setRows(rs => [...rs, { activity: "", minutes: "", note: "" }]); setDirty(true); }}>Add activity</button>
-        <button className="btn primary" disabled={busy || !dirty} onClick={save}>Save schedule</button>
-      </div>
-    </div>
-  );
-}
+export const PARTS = { maintenance: "Maintenance", caregiver: "Caregiver training", probe: "Probe history" };
 
 // Part 3. Generated from the maintenance checks recorded in sessions.
 function Maintenance({ ctx }) {
@@ -177,7 +148,6 @@ export default function ClientBinder({ ctx, sub }) {
   const part = sub;
   return (
     <>
-      {part === "schedule" && <Schedule key={ctx.client.id} ctx={ctx} />}
       {part === "maintenance" && <Maintenance ctx={ctx} />}
       {part === "caregiver" && <Caregiver ctx={ctx} />}
       {part === "probe" && <Probes ctx={ctx} />}
