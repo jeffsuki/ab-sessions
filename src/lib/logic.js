@@ -370,7 +370,18 @@ export function dataFromCounts(target, data, counts) {
 // A target whose probe was all correct can be closed as "[PROBE OUT] Mastered": no teaching, no maintenance checks.
 export const probePassed = probe => !!probe && probeStatus(probe.items) === "probe_out";
 export const isProbeOut = t => t?.status === "mastered" && !!t.maintenance?.probe_out;
-export const targetStatusLabel = t => (isProbeOut(t) ? "[PROBE OUT] Mastered" : STATUSES[t.status]?.label || t.status);
+export const targetStatusLabel = t => STATUSES[t.status]?.label || t.status;
+// The probe status is separate from the target status:
+//   pending = not tested yet, in = the probe failed (needs teaching), out = the probe passed (mastered, no maintenance).
+export const PROBE_STATE = { pending: { label: "Probe pending", color: "#55657A", bg: "#EAEFF5" }, in: { label: "Probe in", color: "#A2540A", bg: "#FDEBD8" }, out: { label: "Probe out", color: "#3F7613", bg: "#EDF7DF" } };
+// probe = the target's own probe; groupProbe = the probe of the group it belongs to (its items were probed there by name).
+export function probeState(target, probe, groupProbe) {
+  if (target?.maintenance?.probe_out) return "out";
+  if (probe) { const st = probeStatus(probe.items); return st === "probe_out" ? "out" : st === "probe_in" ? "in" : "pending"; }
+  const item = groupProbe?.items?.find(it => it.label === target?.title);
+  if (item && probeItemDone(item)) return probeItemPass(item) ? "out" : "in";
+  return "pending";
+}
 // statusPatch, aware of a passed probe.
 export function statusPatchFor(target, to, today, passed) {
   const p = statusPatch(target.status, to, today);

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase, run } from "../supabase.js";
 import { useLoad, Loader, Modal, Field, StatusPill, Pill, go, useAction } from "../lib/ui.jsx";
 import { METHODS, STATUSES, STATUS_ORDER, goalText, metric, statusPatch, todayStr, fmtDate, isItem, maintenanceLabel, monthName,
-  probeItemPass, probeItemDone, probeStatus, probePassed, statusPatchFor, isProbeOut, PROMPT_HIERARCHIES } from "../lib/logic.js";
+  probeItemPass, probeItemDone, probeStatus, probePassed, statusPatchFor, isProbeOut, probeState, PROBE_STATE, PROMPT_HIERARCHIES } from "../lib/logic.js";
 import { syncPriorityTargets } from "../lib/data.js";
 import TargetPanel, { ProbePassedPrompt } from "./TargetPanel.jsx";
 import TargetEditor from "./TargetEditor.jsx";
@@ -72,7 +72,7 @@ export function FromDatabank({ ctx, onClose, onDone, onPick, title = "Add target
 
 // Probe one program before teaching it. All correct on all three trials: the program is complete, with no teaching
 // and no maintenance. Anything else: it goes In acquisition (several items: only the ones the child could not do).
-function ProbeGoal({ target, probe, ctx, onClose, onDone }) {
+export function ProbeGoal({ target, probe, ctx, onClose, onDone, single }) {
   const name = target.title;
   const [items, setItems] = useState(() => probe?.items?.length ? probe.items : [{ label: name, trials: [null, null, null], note: "" }]);
   const [more, setMore] = useState("");
@@ -89,19 +89,18 @@ function ProbeGoal({ target, probe, ctx, onClose, onDone }) {
   };
   const patch = row => run(supabase.from("targets").update(row).eq("id", target.id));
   const save = () => act(async () => { await store(); await onDone(); });
-  const [ask, setAsk] = useState(false);
-  const pass = () => act(async () => { await store(); setAsk(true); });
-  if (ask) return <ProbePassedPrompt target={target} onClose={onDone} onDone={onDone} />;
+  // Probe out: the target is mastered straight away, with no teaching and no maintenance.
+  const pass = () => act(async () => { await store(); await patch(statusPatchFor(target, "mastered", todayStr(), true)); await onDone("out"); });
   const teach = () => act(async () => {
     await store();
-    if (items.length === 1) await patch(statusPatch(target.status, "in_acquisition", todayStr()));
+    if (items.length === 1) { if (target.status !== "in_acquisition") await patch(statusPatch(target.status, "in_acquisition", todayStr())); }
     else {
       await patch({ kind: "group", status: "in_acquisition", introduced_at: todayStr() });
       const { client_id, curriculum_id, method, config, prompt_codes, clinical_description, simplified_description, priority_item_id, prompt_hierarchy } = target;
       await run(supabase.from("targets").insert(failing.map(it => ({ client_id, curriculum_id, method, config, prompt_codes, clinical_description, simplified_description,
         priority_item_id, prompt_hierarchy, title: it.label, group_id: target.id, status: "in_acquisition", introduced_at: todayStr() }))));
     }
-    await onDone();
+    await onDone("in");
   });
   return (
     <Modal wide title={`Probe: ${name}`} onClose={onClose}>
@@ -117,15 +116,15 @@ function ProbeGoal({ target, probe, ctx, onClose, onDone }) {
             <td>{items.length > 1 && <button type="button" className="btn sm" aria-label={`Remove ${it.label}`} onClick={() => setItems(items.filter((_, j) => j !== i))}>Delete</button>}</td></tr>))}</tbody>
       </table></div>
       <p className="small muted">Tap a box for Yes, tap again for No. A program with several items (for example a list of objects to tact) can be probed per item.</p>
-      <div className="row" style={{ alignItems: "flex-end" }}>
+      {!single && <div className="row" style={{ alignItems: "flex-end" }}>
         <div className="grow"><Field label="Add items, one per line"><textarea rows={2} value={more} onChange={e => setMore(e.target.value)} /></Field></div>
         <button type="button" className="btn" style={{ marginBottom: 12 }} onClick={addItems}>Add</button>
-      </div>
+      </div>}
       <div className="row" style={{ marginTop: 6 }}>
-        {st === "probe_out" && <button className="btn primary" disabled={busy} onClick={pass}>Save probe</button>}
-        {done && failing.length > 0 && <button className="btn primary" disabled={busy} onClick={teach}>Start teaching{items.length > 1 ? ` (${failing.length} item)` : ""}</button>}
+        {st === "probe_out" && <button className="btn primary" disabled={busy} onClick={pass}>Probe out: mark mastered</button>}
+        {done && failing.length > 0 && <button className="btn primary" disabled={busy} onClick={teach}>{target.status === "in_acquisition" && items.length === 1 ? "Probe in: keep teaching" : "Probe in: start teaching"}{items.length > 1 ? ` (${failing.length} item)` : ""}</button>}
         {st !== "probe_out" && <button className="btn" disabled={busy} onClick={save}>Save, continue later</button>}
-        <span className="small muted">{st === "probe_out" ? "All correct. After saving you are asked whether to change the status to mastered." : done ? "Items already mastered are skipped; the rest go straight to In acquisition." : "Fill in all three trials for each item."}</span>
+        <span className="small muted">{st === "probe_out" ? "All correct: Probe out. The target becomes mastered, with no teaching and no maintenance." : done ? "Items already mastered are skipped; the rest go straight to In acquisition." : "Fill in all three trials for each item."}</span>
       </div>
     </Modal>
   );
@@ -192,12 +191,14 @@ export default function ClientTargets({ ctx, sub }) {
   const stop = e => e.stopPropagation();
   // The mark that decides whether a program runs in the next session.
   const passed = t => probePassed(probeOf(t));
+  const pState = t => probeState(t, probeOf(t), t.group_id ? (pri.data?.probes || []).find(p => p.target_id === t.group_id) : null);
+  const ProbeTag = ({ t }) => { const st = PROBE_STATE[pState(t)]; return <Pill color={st.color} bg={st.bg}>{st.label}</Pill>; };
   // Small red reminder: the probe was all correct but the target has not been closed as mastered.
   const Alert = ({ t }) => passed(t) && t.status !== "mastered" ? <button className="palert" title="The probe was successful. Click to change the status to mastered." onClick={e => { e.stopPropagation(); setAsking(t); }}>Probe passed</button> : null;
   const Mark = ({ t }) => !["pending", "in_acquisition"].includes(t.status)
     ? <StatusPill status={t.status} target={t} />
     : <select className={"cellin mark " + t.status} aria-label={`Status ${t.title}`} value={t.status} onClick={stop}
-        onChange={e => save(t, statusPatchFor(t, e.target.value, todayStr(), passed(t)))}><option value="pending">Pending</option><option value="in_acquisition">In acquisition</option><option value="mastered">{passed(t) ? "[PROBE OUT] Mastered" : "Mastered"}</option></select>;
+        onChange={e => save(t, statusPatchFor(t, e.target.value, todayStr(), passed(t)))}><option value="pending">Pending</option><option value="in_acquisition">In acquisition</option><option value="mastered">Mastered</option></select>;
   // Binder columns, filled in by the therapist.
   const Plan = ({ t }) => { const late = t.expected_month && !t.mastered_at && t.expected_month.slice(0, 7) < todayStr().slice(0, 7); return (
     <div className="plan" onClick={stop}>
@@ -226,7 +227,7 @@ export default function ClientTargets({ ctx, sub }) {
     ? kids(t).some(match) || (!stF && inCur(t) && t.title.toLowerCase().includes(text))
     : match(t))).sort(byStatus);
   const groups = rows.length ? [{ name: "all", items: rows }] : [];
-  const SLABEL = { ...Object.fromEntries(Object.entries(STATUSES).map(([k, v]) => [k, v.label])), probe_out: "[PROBE OUT] Mastered" };
+  const SLABEL = { ...Object.fromEntries(Object.entries(STATUSES).map(([k, v]) => [k, v.label])), probe_out: "Mastered, probe out" };
   const barOf = t => cur[t.curriculum_id]?.color || "#C3CCD8", curName = t => cur[t.curriculum_id]?.name || "No curriculum";
   return (
     <>
@@ -266,9 +267,9 @@ export default function ClientTargets({ ctx, sub }) {
                 {shown.map(k => (<div key={k.id}>
                   <div id={`t-${k.id}`} className={"item click sub" + (open === k.id ? " open" : "")} aria-expanded={open === k.id} onClick={() => toggle(k.id)}>
                     <div className="grow"><b><Caret on={open === k.id} />{k.title}</b></div>
-                    <Alert t={k} /><Mark t={k} />
+                    <ProbeTag t={k} /><Alert t={k} /><Mark t={k} />
                   </div>
-                  {open === k.id && <TargetPanel target={k} ctx={ctx} passed={passed(k)} />}</div>))}
+                  {open === k.id && <TargetPanel target={k} ctx={ctx} passed={passed(k)} pstate={pState(k)} />}</div>))}
               </div>);
           })() : (
             <div key={t.id} className="trow">
@@ -276,9 +277,9 @@ export default function ClientTargets({ ctx, sub }) {
               <div className="grow"><b><Caret on={open === t.id} />{t.title}</b>{hasPriority && !t.priority_item_id && <> <Pill color="#A2540A" bg="#FDEBD8">Outside priority</Pill></>}
                 <div className="small muted">{curName(t)}, {METHODS[t.method]}{activeFor(t)}{t.prompt_hierarchy ? `, ${t.prompt_hierarchy}` : ""}{late(t) ? <b style={{ color: "#C96A0B" }}>, past expected completion</b> : ""}</div></div>
               {t.status === "pending" && !passed(t) && <button className="btn sm" onClick={e => { e.stopPropagation(); setProbing(t); }}>{probeOf(t) ? "Continue probe" : "Probe"}</button>}
-              <Alert t={t} /><Mark t={t} />
+              <ProbeTag t={t} /><Alert t={t} /><Mark t={t} />
             </div>
-            {open === t.id && <TargetPanel target={t} ctx={ctx} passed={passed(t)} plan={<Plan t={t} />} />}</div>))}</div>
+            {open === t.id && <TargetPanel target={t} ctx={ctx} passed={passed(t)} pstate={pState(t)} plan={<Plan t={t} />} />}</div>))}</div>
         </div>
       )) : <div className="card muted" style={{ marginTop: 14 }}>{ctx.targets.length ? "No matching targets." : "No targets yet. Add a new target or take one from the databank."}</div>}
       {adding && <TargetEditor mode="client" clientId={ctx.client.id} curricula={ctx.curricula} prompts={ctx.prompts} siblings={ctx.targets}

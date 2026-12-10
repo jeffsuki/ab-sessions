@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { similarTitles, titleKey, recordCounts, recordColumns, dataFromCounts, probePassed, statusPatchFor, targetStatusLabel, PROMPT_STYLE, canOpenClient, advanceMaintenance, startMaintenance, MAINT_STEPS, probeStatus, quarterOf, quarterRange, inQuarter, personalize, caregiverDue } from "../src/lib/logic.js";
+import { probeState, similarTitles, titleKey, recordCounts, recordColumns, dataFromCounts, probePassed, statusPatchFor, targetStatusLabel, PROMPT_STYLE, canOpenClient, advanceMaintenance, startMaintenance, MAINT_STEPS, probeStatus, quarterOf, quarterRange, inQuarter, personalize, caregiverDue } from "../src/lib/logic.js";
 import { metric, meetsMasteryRule, recommendationFor, maintenanceDue, statusPatch, ageText, cumulativeMastered, emptyData, goalText, masteryProgress } from "../src/lib/logic.js";
 
 import { LocalFirst, readDraft } from "../src/lib/localFirst.js";
@@ -250,7 +250,12 @@ t("probe passed: mastering closes as [PROBE OUT] Mastered with no maintenance", 
   assert.equal(probePassed(pass), true); assert.equal(probePassed(fail), false); assert.equal(probePassed(null), false);
   const p = statusPatchFor({ status: "in_acquisition" }, "mastered", "2026-12-08", true);
   assert.deepEqual(p.maintenance, { enabled: false, probe_out: true });
-  assert.equal(targetStatusLabel({ status: "mastered", maintenance: p.maintenance }), "[PROBE OUT] Mastered");
+  assert.equal(targetStatusLabel({ status: "mastered", maintenance: p.maintenance }), "Mastered");       // the probe status is shown separately
+  assert.equal(probeState({ status: "mastered", maintenance: p.maintenance }, null), "out");
+  assert.equal(probeState({ status: "in_acquisition" }, fail), "in"); assert.equal(probeState({ status: "pending" }, pass), "out");
+  assert.equal(probeState({ status: "in_acquisition" }, null), "pending");
+  assert.equal(probeState({ status: "in_acquisition" }, { items: [{ label: "a", trials: [true, null, null] }] }), "pending");   // not finished
+  assert.equal(probeState({ title: "duduk" }, null, { items: [{ label: "duduk", trials: [true, false, true] }] }), "in");       // item of a probed group
   const q = statusPatchFor({ status: "in_acquisition" }, "mastered", "2026-12-08", false);
   assert.equal(q.maintenance.enabled, true); assert.equal(targetStatusLabel({ status: "mastered", maintenance: q.maintenance }), "Mastered");
   assert.equal(PROMPT_STYLE.Id.color, "#6750A4"); assert.equal(PROMPT_STYLE.PP.shape, "triangle");

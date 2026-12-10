@@ -4,6 +4,13 @@ import re, subprocess, sys, time, urllib.request
 from playwright.sync_api import sync_playwright, expect
 
 shots = sys.argv[1] if len(sys.argv) > 1 else "."
+
+def skip_probes(page):
+    """A session with unprobed targets asks first; these scenarios are about recording, so answer once for all."""
+    page.wait_for_selector(".sess-top")
+    page.wait_for_timeout(400)
+    b = page.locator(".pnote").get_by_role("button", name="Record all without probe")
+    if b.count(): b.click()
 srv = subprocess.Popen(["npx", "vite", "--config", "vite.smoke.config.js", "--port", "5199", "--strictPort"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 try:
     for _ in range(60):
@@ -56,6 +63,20 @@ try:
         assert page.locator(".rail-item").count() == 8, page.locator(".rail-item").count()
 
         rail("Manding verbal").click()
+        # never probed: the session reminds once at the top, and each target asks before it can be recorded
+        expect(page.locator(".pnote")).to_contain_text("8 targets have not been probed")
+        expect(focus.locator(".pgate")).to_contain_text("Not probed yet")
+        expect(focus.locator(".rung")).to_have_count(0)
+        focus.get_by_role("button", name="Probe first").click()               # the probe runs inside the session
+        for k in (1, 2, 3):
+            page.locator(".modal").get_by_role("button", name=f"Manding verbal, trial {k}: empty").click()
+            page.locator(".modal").get_by_role("button", name=f"Manding verbal, trial {k}: Yes").click()   # second tap = No
+        page.locator(".modal").get_by_role("button", name="Probe in: keep teaching").click()
+        expect(focus.locator(".ptag")).to_have_text("Probe in")
+        expect(focus.locator(".pgate")).to_have_count(0)
+        expect(page.locator(".pnote")).to_contain_text("7 targets have not been probed")
+        page.locator(".pnote").get_by_role("button", name="Record all without probe").click()
+        expect(page.locator(".pnote")).to_have_count(0)
         for _ in range(5): focus.locator(".rung", has_text="Independent").click()
         focus.locator(".rung", has_text="Full Physical").click()
         focus.locator(".rung", has_text="Incorrect").click()
@@ -139,10 +160,10 @@ try:
         page.wait_for_function("window.__db.session_entries.some(e => e.value === 6 && e.data.counts.Id === 6 && e.data.seq.length === 7)")
         expect(panel.locator("table.recs .rc.on", has_text="6")).to_be_visible()
         # a mastered target can be switched by hand to [PROBE OUT] Mastered (no maintenance) and back
-        panel.get_by_role("button", name="[PROBE OUT] Mastered").click()
+        panel.get_by_role("button", name="Set probe out (no maintenance)").click()
         page.wait_for_function("window.__db.targets.find(t => t.title === 'Manding verbal').maintenance.probe_out === true")
-        expect(page.locator(".item.prow", has_text="Manding verbal").first).to_contain_text("[PROBE OUT] Mastered")
-        page.locator(".tpanel").get_by_role("button", name="Mastered (with maintenance)").click()
+        expect(page.locator(".item.prow", has_text="Manding verbal").first).to_contain_text("Probe out")
+        page.locator(".tpanel").get_by_role("button", name="Set probe in (maintenance needed)").click()
         page.wait_for_function("window.__db.targets.find(t => t.title === 'Manding verbal').maintenance.enabled === true")
         page.locator(".item", has_text="Manding verbal").locator("b").first.click()   # click again to close
         expect(page.locator(".tpanel")).to_have_count(0)
@@ -248,6 +269,7 @@ try:
         page.get_by_text("Mand for help").click()
         page.get_by_role("button", name="Add 1 target").click()
         page.get_by_role("button", name="Start session").click()
+        skip_probes(page)
         expect(page.locator(".rail-item", has_text="Mand for help")).to_be_visible()
         page.get_by_role("button", name="Leave session").click()
 
@@ -281,6 +303,7 @@ try:
         page.goto("http://localhost:5199/#/clients")
         page.locator(".person", has_text="Klien Uji").click()
         page.get_by_role("button", name="Start session").click()
+        skip_probes(page)
         expect(page.locator(".rail-item").first).to_be_visible()
         page.locator(".rail-item", has_text="Tacting warna").click()
         page.screenshot(path=f"{shots}/phone.png")
@@ -325,11 +348,13 @@ try:
         expect(page.locator(".tgroup .item.sub")).to_have_count(5)
         # board view: all targets visible, the group as one card holding its items
         page.get_by_role("button", name="Continue session").click()
+        skip_probes(page)
         page.get_by_role("button", name="Add target").click()
         page.locator(".modal .item", has_text="Identify action: tidur").click()
         page.get_by_role("button", name="Add target").click()
         page.locator(".modal .item", has_text="Identify action: duduk").click()
         page.get_by_role("button", name="Board").click()
+        skip_probes(page)
         solo = page.locator(".bcard", has_text="Mand for help")
         solo.get_by_role("button", name="Correct, 0", exact=True).click()
         solo.get_by_role("button", name="Correct, 1", exact=True).click()
@@ -408,15 +433,10 @@ try:
         # probe: all correct completes the program, with no teaching and no maintenance, and it leaves the working list
         own("Mand for help").get_by_role("button", name="Probe", exact=True).click()
         for k in (1, 2, 3): page.get_by_label(f"Mand for help, trial {k}: empty").click()
-        page.get_by_role("button", name="Save probe").click()
-        expect(page.get_by_role("heading", name="Probe passed")).to_be_visible()     # asks; it does not master on its own
-        page.get_by_role("button", name="Not now").click()
-        expect(own("Mand for help").locator(".palert")).to_have_text("Probe passed")  # small red reminder on the row
-        assert page.evaluate("window.__db.targets.find(t => t.title === 'Mand for help' && t.priority_item_id).status") == "pending"
-        expect(own("Mand for help").get_by_label("Status Mand for help").locator("option[value=mastered]")).to_have_text("[PROBE OUT] Mastered")
-        own("Mand for help").locator(".palert").click()
-        page.get_by_role("button", name="Yes, mark mastered").click()
-        expect(own("Mand for help")).to_contain_text("[PROBE OUT] Mastered")
+        expect(own("Mand for help")).to_contain_text("Probe pending")         # probe status is its own tag
+        page.get_by_role("button", name="Probe out: mark mastered").click()   # probe out = mastered, no question asked
+        expect(own("Mand for help")).to_contain_text("Probe out")
+        expect(own("Mand for help")).to_contain_text("Mastered")
         t = page.evaluate("window.__db.targets.find(t => t.title === 'Mand for help' && t.priority_item_id)")
         assert t["status"] == "mastered" and t["maintenance"]["enabled"] is False and t["maintenance"]["probe_out"] is True, t
         # several items: the ones the child cannot do go In acquisition
@@ -437,7 +457,7 @@ try:
         assert kids == ["Tact color: blue|in_acquisition", "Tact color: green|in_acquisition"], kids
         expect(page.locator(".item", has_text="Tantrum").first).to_contain_text("Outside priority")
         page.screenshot(path=f"{shots}/program-binder.png", full_page=True)
-        expect(own("Mand for help")).to_contain_text("[PROBE OUT] Mastered")
+        expect(own("Mand for help")).to_contain_text("Probe out")
         page.get_by_role("button", name="Probe history").click()
         # ad-hoc probe: the items that failed become a grouped target
         page.get_by_role("button", name="New probe").click()
@@ -478,6 +498,7 @@ try:
         assert m and m["m"]["enabled"] and m["m"]["step"] == 0 and m["m"]["next_due"], m
         page.goto(f"{base}/clients/{cid0}/overview")
         page.get_by_role("button", name="Continue session").click()
+        skip_probes(page)
         page.get_by_role("button", name="Add target").click()
         page.locator(".modal .item", has_text=m["title"]).first.click()
         page.locator(".rail-item", has_text=m["title"]).click()

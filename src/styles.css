@@ -534,3 +534,9 @@ table.recs th.num, table.recs td.num { text-align:center; white-space:nowrap; }
 
 .stale { background:#FFF6E0; border:1px solid #F0D48A; color:#7A5B00; border-radius:8px; padding:7px 12px; font-size:13px; margin-bottom:10px; }
 .offbar { background:#7A5B00; color:#fff; font-size:13px; text-align:center; padding:6px 12px; }
+
+/* probe status tag and the "probe first?" question in a session */
+.ptag { display:inline-block; border:none; border-radius:999px; font:inherit; font-size:11px; font-weight:700; padding:3px 10px; margin-top:4px; white-space:nowrap; }
+button.ptag { cursor:pointer; text-decoration:underline; }
+.pgate { border:1px dashed #9A8AC2; background:#F6F3FB; border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:8px; margin-top:8px; }
+.pnote { margin:12px; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; justify-content:space-between; }

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { supabase, run } from "../supabase.js";
 import { useLoad, Loader, Modal, Field, StatusPill, Pill, Shape, go, useAction } from "../lib/ui.jsx";
 import { METHODS, STATUSES, goalText, metric, todayStr, fmtDate, maintenanceLabel, recordColumns, recordCounts, dataFromCounts,
-  promptFill, statusPatchFor, statusPatch, isProbeOut } from "../lib/logic.js";
+  promptFill, statusPatchFor, statusPatch, isProbeOut, PROBE_STATE } from "../lib/logic.js";
 import { loadHistory } from "../lib/data.js";
 import { chartSvg, targetChart } from "../lib/chart.js";
 import TargetEditor from "./TargetEditor.jsx";
@@ -16,7 +16,7 @@ export function ProbePassedPrompt({ target, onClose, onDone }) {
     <Modal title="Probe passed" onClose={onClose}>
       {error && <div className="err">{error}</div>}
       <p style={{ marginTop: 0 }}><b>{target.title}</b>: every probe trial was correct. Change the status to mastered?</p>
-      <p className="small muted">It will show as [PROBE OUT] Mastered, with no teaching and no maintenance checks.</p>
+      <p className="small muted">Probe out means mastered, with no teaching and no maintenance checks.</p>
       <div className="row" style={{ justifyContent: "flex-end" }}>
         <button className="btn" onClick={onClose}>Not now</button>
         <button className="btn primary" disabled={busy} onClick={yes}>Yes, mark mastered</button>
@@ -59,7 +59,7 @@ function RecordEdit({ target, entry, onClose, onSaved }) {
   );
 }
 
-export default function TargetPanel({ target, ctx, passed, plan }) {
+export default function TargetPanel({ target, ctx, passed, plan, pstate }) {
   const state = useLoad(async () => {
     const [hist, lines] = await Promise.all([loadHistory([target.id]), run(supabase.from("phase_lines").select("*").eq("target_id", target.id).order("line_date"))]);
     return { entries: hist[target.id] || [], lines };
@@ -87,7 +87,7 @@ export default function TargetPanel({ target, ctx, passed, plan }) {
         {plan && <div className="planbox"><div className="small muted">Plan: prompt hierarchy, expected completion, notes</div>{plan}</div>}
         <div className="grid2">
           <div><div className="small muted">Data collection method</div>{METHODS[target.method]}</div>
-          <div><div className="small muted">Status</div><StatusPill status={target.status} target={target} /></div>
+          <div><div className="small muted">Status</div><StatusPill status={target.status} target={target} />{pstate && <> <Pill color={PROBE_STATE[pstate].color} bg={PROBE_STATE[pstate].bg}>{PROBE_STATE[pstate].label}</Pill></>}</div>
           <div><div className="small muted">Clinical description</div>{target.clinical_description || "-"}</div>
           <div><div className="small muted">Simplified description</div>{target.simplified_description || "-"}</div>
           <div><div className="small muted">Goal &amp; success metric</div><b>{goalText(target)}</b></div>
@@ -102,11 +102,11 @@ export default function TargetPanel({ target, ctx, passed, plan }) {
         </div>
         <div className="row" style={{ marginTop: 10 }}>
           <span className="small muted">Change status:</span>
-          {Object.keys(STATUSES).filter(s => s !== target.status).map(s => <button key={s} className="btn sm" onClick={() => setStatus(s)}>{s === "mastered" && passed ? "[PROBE OUT] Mastered" : STATUSES[s].label}</button>)}
+          {Object.keys(STATUSES).filter(s => s !== target.status).map(s => <button key={s} className="btn sm" onClick={() => setStatus(s)}>{STATUSES[s].label}</button>)}
           {/* a mastered target can be switched by hand between the two kinds of mastered */}
           {target.status === "mastered" && (isProbeOut(target)
-            ? <button className="btn sm" onClick={() => act(async () => { await run(supabase.from("targets").update({ maintenance: statusPatch("in_acquisition", "mastered", todayStr()).maintenance }).eq("id", target.id)); await ctx.reload(); })}>Mastered (with maintenance)</button>
-            : <button className="btn sm" onClick={() => act(async () => { await run(supabase.from("targets").update({ maintenance: { enabled: false, probe_out: true } }).eq("id", target.id)); await ctx.reload(); })}>[PROBE OUT] Mastered</button>)}
+            ? <button className="btn sm" onClick={() => act(async () => { await run(supabase.from("targets").update({ maintenance: statusPatch("in_acquisition", "mastered", todayStr()).maintenance }).eq("id", target.id)); await ctx.reload(); })}>Set probe in (maintenance needed)</button>
+            : <button className="btn sm" onClick={() => act(async () => { await run(supabase.from("targets").update({ maintenance: { enabled: false, probe_out: true } }).eq("id", target.id)); await ctx.reload(); })}>Set probe out (no maintenance)</button>)}
         </div>
       </section>
 

@@ -3,7 +3,8 @@ import { draftKey, readDraft, writeDraft, removeDraft } from "../lib/localFirst.
 import { supabase, run } from "../supabase.js";
 import { useLoad, Loader, Modal, Field, StatusPill, Shape, go, useAction } from "../lib/ui.jsx";
 import { ProbePassedPrompt } from "./TargetPanel.jsx";
-import { METHODS, metric, goalText, fmtSeconds, fmtDate, MAINT_PROBES, maintenanceLabel, promptFill, promptStyle, probePassed, targetStatusLabel } from "../lib/logic.js";
+import { ProbeGoal } from "./ClientTargets.jsx";
+import { METHODS, metric, goalText, fmtSeconds, fmtDate, MAINT_PROBES, maintenanceLabel, promptFill, promptStyle, probePassed, probeState, PROBE_STATE } from "../lib/logic.js";
 import { endSession } from "../lib/data.js";
 
 // `start` lives in the session screen so a running timer survives switching targets.
@@ -193,14 +194,15 @@ export default function SessionBoard({ sessionId, me }) {
       run(supabase.from("session_entries").select("*").eq("session_id", sessionId)),
       run(supabase.from("behavior_codes").select("*").order("code")),
       run(supabase.from("curricula").select("*")),
-      run(supabase.from("probes").select("target_id,items").eq("client_id", session.client_id)),
+      run(supabase.from("probes").select("*").eq("client_id", session.client_id)),
     ]);
-    return { session, client, targets, entries, codes, curricula, passed: new Set(probes.filter(p => p.target_id && probePassed(p)).map(p => p.target_id)) };
+    return { session, client, targets, entries, codes, curricula, probes, passed: new Set(probes.filter(p => p.target_id && probePassed(p)).map(p => p.target_id)) };
   }, [sessionId]);
   const [entries, setEntries] = useState(null);
   const [note, setNote] = useState("");
   const [saveState, setSaveState] = useState("saved");
   const [modal, setModal] = useState(null);
+  const [skipped, setSkipped] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem(`ab:probe-skip:${sessionId}`) || "[]")); } catch { return new Set(); } });
   const [active, setActive] = useState(0);
   // "board" shows every target at once; "focus" shows one at a time. Remembered per device.
   const [view, setViewState] = useState(() => { try { return localStorage.getItem("ab:session-view") || "board"; } catch { return "board"; } });
@@ -269,7 +271,7 @@ export default function SessionBoard({ sessionId, me }) {
   const logAct = text => { local.current.log = [...local.current.log, { at: new Date().toISOString(), text }].slice(-300); saveLocal(); setLog(local.current.log); };
 
   return (
-    <Loader state={state}>{({ session, client, targets, codes, curricula, passed }) => {
+    <Loader state={state}>{({ session, client, targets, codes, curricula, passed, probes }) => {
       if (!entries) return null;
       const ro = session.status === "completed";
       const byId = Object.fromEntries(targets.map(t => [t.id, t]));
@@ -286,6 +288,19 @@ export default function SessionBoard({ sessionId, me }) {
       });
       // Red reminder on a target whose probe was all correct but that is still being run.
       const alertFor = tt => !ro && passed.has(tt.id) && tt.status !== "mastered" ? <button className="palert" title="The probe was successful. Tap to change the status to mastered." onClick={() => setModal({ probe: tt })}>Probe passed</button> : null;
+      // Probe status of each target. A target in acquisition that was never probed asks once, before it can be recorded,
+      // whether to probe first; the probe can also be run from its tag at any time during the session.
+      const probeFor = tt => probes.find(p => p.target_id === tt.id);
+      const pState = tt => probeState(tt, probeFor(tt), tt.group_id ? probes.find(p => p.target_id === tt.group_id) : null);
+      const skipProbe = tt => setSkipped(prev => { const next = new Set(prev).add(tt.id); try { localStorage.setItem(`ab:probe-skip:${sessionId}`, JSON.stringify([...next])); } catch { /* fine */ } return next; });
+      const probeTag = (tt, en) => { if (en.data?.mode === "maintenance") return null; const k = pState(tt), st = PROBE_STATE[k];
+        return k === "pending" && !ro ? <button className="ptag" style={{ color: st.color, background: st.bg }} onClick={() => setModal({ probeRun: tt, entry: en.id })}>{st.label}, probe now</button>
+          : <span className="ptag" style={{ color: st.color, background: st.bg }}>{st.label}</span>; };
+      const gate = (tt, en) => !ro && en.recorded && en.data?.mode !== "maintenance" && tt.status === "in_acquisition" && pState(tt) === "pending" && !skipped.has(tt.id) && !metric(tt, en.data).hasData
+        ? <div className="pgate" role="group" aria-label={`Probe ${tt.title} first?`}><b>Not probed yet</b>
+            <div className="small">Probe first to check whether this is already known?</div>
+            <div className="row"><button className="btn sm primary" onClick={() => setModal({ probeRun: tt, entry: en.id })}>Probe first</button><button className="btn sm" onClick={() => skipProbe(tt)}>Record without probe</button></div></div> : null;
+      const unprobed = entries.filter(en => byId[en.target_id] && gate(byId[en.target_id], en)).map(en => byId[en.target_id]);
       const offBoard = targets.filter(x => x.kind !== "group" && x.status !== "discontinued" && !entries.some(en => en.target_id === x.id));
       const addTarget = x => act(async () => {
         const row = await run(supabase.from("session_entries").insert({ session_id: session.id, target_id: x.id, data: x.status === "mastered" ? { mode: "maintenance", probes: [] } : {} }).select().single());
@@ -329,10 +344,11 @@ export default function SessionBoard({ sessionId, me }) {
             <div className="bcard-body">
               <div className="small muted">{cur[(group || tt).curriculum_id]?.name || "No curriculum"}{tt.status === "mastered" && ", maintenance"}</div>
               <b className="bcard-t">{group ? group.title : tt.title}</b>
-              {alertFor(tt)}
+              {alertFor(tt)}{probeTag(tt, en)}
               {group && <div className="bcard-item"><button className="ic" aria-label="Previous item" onClick={() => go2(page - 1)}>‹</button><span>{tt.title}</span><button className="ic" aria-label="Next item" onClick={() => go2(page + 1)}>›</button></div>}
               {openNote === en.id && <textarea className="input" style={{ margin: 0, minHeight: 60 }} autoFocus placeholder="Comment for this target" value={en.comment || ""} disabled={ro} onChange={ev => patch(en.id, { comment: ev.target.value })} />}
               {!en.recorded ? <div className="small muted bcard-skip">Skipped this session</div>
+                : gate(tt, en) ? gate(tt, en)
                 : tiles ? <div className="tiles">{tiles.map(tile => (
                     <div key={tile.key} className="tile-w">
                       <button className={"tile" + (tile.count || tile.zero ? " on" : "") + (tile.code ? " pr" : "")} style={tile.code ? { "--k": tile.color, "--kb": promptFill(tile.code).bg, "--ki": promptFill(tile.code).ink } : { "--k": tile.color }} disabled={ro} onClick={() => tap(tile, 1)} aria-label={`${tile.name}, ${tile.count}`}>
@@ -367,6 +383,8 @@ export default function SessionBoard({ sessionId, me }) {
             </>}
           </div>
           {error && <div className="err" style={{ margin: 12 }}>{error}</div>}
+          {unprobed.length > 0 && <div className="info pnote" role="status"><span><b>{unprobed.length} target{unprobed.length === 1 ? " has" : "s have"} not been probed.</b> Each one asks before you record it; you can probe it right here in the session.</span>
+            <button className="btn sm" onClick={() => unprobed.forEach(skipProbe)}>Record all without probe</button></div>}
           {saveState === "error" && <div className="info" style={{ margin: 12 }}>Signal lost. Session data is safe on this device and is sent automatically when the signal is back. <a onClick={() => setSaveState("dirty")}>Send now</a></div>}
           {view === "board" && <>
             <div className="sess-tabs" role="tablist">
@@ -399,9 +417,9 @@ export default function SessionBoard({ sessionId, me }) {
                   <div className="row small muted" style={{ gap: 6 }}><span className="cdot" style={{ background: cur[t.curriculum_id]?.color || "#C3CCD8" }} />{cur[t.curriculum_id]?.name || "No curriculum"}, {METHODS[t.method]}{t.status === "mastered" && ", maintenance"}</div>
                   <h1>{t.title}</h1>
                   <div className="small muted">Criteria: {goalText(t)}</div>
-                  {alertFor(t)}
+                  {alertFor(t)}{probeTag(t, e)}
                 </div>
-                {body(e, t, m)}
+                {gate(t, e) || body(e, t, m)}
                 <div className="focus-nav">
                   <button className="btn" disabled={idx === 0} onClick={() => setActive(idx - 1)}>Previous</button>
                   {!ro && <button className="btn" onClick={() => patch(e.id, { recorded: !e.recorded })}>{e.recorded ? "Skip this target" : "Record this target"}</button>}
@@ -428,6 +446,8 @@ export default function SessionBoard({ sessionId, me }) {
               <tr key={i}><td className="muted" style={{ whiteSpace: "nowrap" }}>{new Date(l.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</td><td>{l.text}</td></tr>))}</tbody></table>
               : <div className="muted">No taps recorded on this device yet.</div>}
           </Modal>}
+          {modal?.probeRun && <ProbeGoal single target={modal.probeRun} probe={probeFor(modal.probeRun)} ctx={{ client, me }} onClose={() => setModal(null)}
+            onDone={async result => { if (result === "out") patch(modal.entry, { recorded: false }); else skipProbe(modal.probeRun); setModal(null); await flush(); await state.reload(); }} />}
           {modal?.probe && <ProbePassedPrompt target={modal.probe} onClose={() => setModal(null)} onDone={async () => { setModal(null); await flush(); await state.reload(); }} />}
           {modal?.detail && <Modal title={modal.group ? `${modal.group.title}: ${modal.detail.title}` : modal.detail.title} onClose={() => setModal(null)}>
             <div className="small muted">{cur[modal.detail.curriculum_id]?.name || "No curriculum"}, {METHODS[modal.detail.method]}</div>
@@ -436,7 +456,7 @@ export default function SessionBoard({ sessionId, me }) {
             {modal.detail.simplified_description && <p><span className="small muted">Simplified description</span><br />{modal.detail.simplified_description}</p>}
             {modal.detail.method === "prompting" && <div className="row">{(modal.detail.prompt_codes || []).map(pc => <span key={pc.code} className="pill" style={{ background: promptFill(pc.code, pc.color).bg, color: promptFill(pc.code, pc.color).ink }}>{pc.code} {pc.name}</span>)}</div>}
           </Modal>}
-          {modal && typeof modal === "object" && !modal.detail && !modal.probe && <Modal title="Record ABC data" onClose={() => setModal(null)}>
+          {modal && typeof modal === "object" && !modal.detail && !modal.probe && !modal.probeRun && <Modal title="Record ABC data" onClose={() => setModal(null)}>
             <form onSubmit={ev => { ev.preventDefault(); act(async () => { await run(supabase.from("abc_records").insert({ ...modal, client_id: client.id, session_id: session.id, staff_id: me.id })); setModal(null); }); }}>
               <Field label="Antecedent (what happened before)"><textarea required value={modal.antecedent} onChange={ev => setModal({ ...modal, antecedent: ev.target.value })} /></Field>
               <Field label="Behavior"><textarea required value={modal.behavior} onChange={ev => setModal({ ...modal, behavior: ev.target.value })} /></Field>
