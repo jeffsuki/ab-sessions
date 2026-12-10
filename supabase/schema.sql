@@ -453,3 +453,6 @@ $$;
 
 -- Databank: no two targets in one curriculum with the same title once capitals, spaces and punctuation are ignored.
 create unique index if not exists databank_targets_title_key on public.databank_targets (coalesce(curriculum_id::text, ''), lower(regexp_replace(title, '[^[:alnum:]]+', '', 'g')));
+
+-- Caregiver training: the specific skills taught to the parent under each objective, [{ text, status: todo | practising | done }].
+alter table public.caregiver_trainings add column if not exists specifics jsonb not null default '[]'::jsonb;

@@ -495,3 +495,10 @@ table.recs th.num, table.recs td.num { text-align:center; white-space:nowrap; }
 /* similar databank targets shown under the title while typing */
 .alike { border:1px solid var(--line); background:#F7FAFC; border-radius:10px; padding:10px 12px; margin:-4px 0 12px; font-size:13px; display:flex; flex-direction:column; gap:6px; }
 .alike.warn { border-color:#F1A9A9; background:#FDECEC; }
+
+/* caregiver training: specifics under each objective */
+.cgl { margin:10px 0 8px; padding-left:22px; } .cgl li { padding:7px 0; border-bottom:1px solid var(--line); }
+.cgl li::marker { color:var(--muted); } .cgl li > * { vertical-align:middle; }
+.cgl li { display:list-item; } .cgl li .grow { display:inline-block; width:calc(100% - 190px); min-width:120px; }
+.cgs { border:none; border-radius:999px; font:inherit; font-size:12px; font-weight:700; padding:5px 12px; cursor:pointer; width:180px; }
+@media (max-width:560px) { .cgl li .grow { width:100%; } .cgs { margin-top:4px; } }

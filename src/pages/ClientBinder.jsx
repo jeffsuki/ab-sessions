@@ -40,36 +40,65 @@ function Maintenance({ ctx }) {
   );
 }
 
-// Part 4. Caregiver training log.
+// Part 4. Caregiver training. Each objective carries the specific skills the parent will be taught, and how far the parent has come with each.
+// The steps follow behavioural skills training: explain and model, the parent practises with feedback, the parent does it alone.
+const CG_STEPS = { todo: { label: "Not yet taught", color: "#718096", bg: "#EDF2F7" }, practising: { label: "Practising with help", color: "#A2540A", bg: "#FDEBD8" }, done: { label: "Does it independently", color: "#3F7613", bg: "#EDF7DF" } };
+const CG_NEXT = { todo: "practising", practising: "done", done: "todo" };
 function Caregiver({ ctx }) {
   const { client, me } = ctx;
   const state = useLoad(() => run(supabase.from("caregiver_trainings").select("*").eq("client_id", client.id).order("date_introduced", { ascending: false })), [client.id]);
   const [edit, setEdit] = useState(null);
+  const [open, setOpen] = useState(null);
   const { busy, error, act } = useAction();
   const save = e => { e.preventDefault(); act(async () => {
-    const row = { objective: edit.objective.trim(), definition: edit.definition || null, date_introduced: edit.date_introduced || null, date_met: edit.date_met || null, note: edit.note || null };
-    await run(edit.id ? supabase.from("caregiver_trainings").update(row).eq("id", edit.id) : supabase.from("caregiver_trainings").insert({ ...row, client_id: client.id, created_by: me.id }));
-    setEdit(null); await state.reload(); }); };
+    // keep the progress of specifics whose wording did not change
+    const old = Object.fromEntries((edit.specifics || []).map(x => [x.text, x.status]));
+    const specifics = [...new Set(edit.list.split("\n").map(x => x.trim()).filter(Boolean))].map(text => ({ text, status: old[text] || "todo" }));
+    const row = { objective: edit.objective.trim(), definition: edit.definition || null, date_introduced: edit.date_introduced || null, date_met: edit.date_met || null, note: edit.note || null, specifics };
+    const made = await run((edit.id ? supabase.from("caregiver_trainings").update(row).eq("id", edit.id) : supabase.from("caregiver_trainings").insert({ ...row, client_id: client.id, created_by: me.id })).select().single());
+    setEdit(null); setOpen(made.id); await state.reload(); }); };
+  // Tapping a specific moves it one step on; when the last one is done the objective is dated as met.
+  const step = (r, i) => act(async () => {
+    const specifics = r.specifics.map((x, j) => (j === i ? { ...x, status: CG_NEXT[x.status] || "practising" } : x));
+    const all = specifics.every(x => x.status === "done");
+    await run(supabase.from("caregiver_trainings").update({ specifics, date_met: all ? r.date_met || todayStr() : null }).eq("id", r.id)); await state.reload(); });
+  const form = r => ({ ...r, definition: r.definition || "", date_met: r.date_met || "", note: r.note || "", specifics: r.specifics || [], list: (r.specifics || []).map(x => x.text).join("\n") });
   return (
     <div className="card">
-      <div className="row spread"><h2 style={{ margin: 0 }}>Caregiver training</h2><button className="btn primary sm" onClick={() => setEdit({ objective: "", definition: "", date_introduced: todayStr(), date_met: "", note: "" })}>Add training</button></div>
-      <p className="small muted">At least 30 minutes of consultation or practice with the parent or caregiver. New clients (under 1 month of therapy): every 2 weeks. Existing clients: at least once a quarter. Not required for teletherapy.</p>
+      <div className="row spread"><h2 style={{ margin: 0 }}>Caregiver training</h2><button className="btn primary sm" onClick={() => setEdit(form({ objective: "", date_introduced: todayStr() }))}>Add training</button></div>
+      <p className="small muted">At least 30 minutes of consultation or practice with the parent or caregiver. New clients (under 1 month of therapy): every 2 weeks. Existing clients: at least once a quarter. Not required for teletherapy. Click an objective to see the specifics being taught.</p>
       {error && <div className="err">{error}</div>}
       <Loader state={state}>{rows => { const due = caregiverDue(client.date_admitted, rows.map(r => r.date_introduced).filter(Boolean).sort().at(-1), todayStr()); return (<>
         {due.due ? <div className="info">Caregiver training is due{due.next ? ` (due ${fmtDate(due.next)})` : ""}. Rule for this client: {due.isNew ? "every 2 weeks" : "once a quarter"}.</div>
           : <div className="small muted" style={{ marginBottom: 10 }}>Next training due by {fmtDate(due.next)}.</div>}
-        {rows.length ? <table className="t binder">
-          <thead><tr><th>No</th><th>Caregiver's training objectives</th><th>Definition</th><th>Date introduced</th><th>Date met</th><th>Notes</th><th /></tr></thead>
-          <tbody>{rows.map((r, i) => (
-            <tr key={r.id}><td>{i + 1}</td><td><b>{r.objective}</b></td><td className="muted">{r.definition || "-"}</td><td>{r.date_introduced ? fmtDate(r.date_introduced) : "-"}</td><td>{r.date_met ? fmtDate(r.date_met) : "-"}</td><td className="muted">{r.note || "-"}</td>
-              <td style={{ textAlign: "right", whiteSpace: "nowrap" }}><button className="btn sm" onClick={() => setEdit({ ...r, definition: r.definition || "", date_met: r.date_met || "", note: r.note || "" })}>Edit</button>{" "}
-                <button className="btn sm danger" onClick={() => { if (window.confirm(`Delete "${r.objective}"?`)) act(async () => { await run(supabase.from("caregiver_trainings").delete().eq("id", r.id)); await state.reload(); }); }}>Delete</button></td></tr>))}</tbody>
-        </table> : <div className="muted">No caregiver training recorded yet.</div>}
+        {rows.length ? <div className="list cg">{rows.map((r, i) => { const sp = r.specifics || [], n = sp.filter(x => x.status === "done").length, on = open === r.id; return (
+          <div key={r.id} className="trow">
+            <div className={"item click prow" + (on ? " open" : "")} style={{ "--bar": r.date_met ? "#6BA539" : n || sp.some(x => x.status === "practising") ? "#F4D430" : "#C3CCD8" }} aria-expanded={on} onClick={() => setOpen(on ? null : r.id)}>
+              <div className="grow"><b><span className={"caret" + (on ? " on" : "")} aria-hidden="true">›</span>{i + 1}. {r.objective}</b>
+                <div className="small muted">Introduced {r.date_introduced ? fmtDate(r.date_introduced) : "-"}{sp.length ? `, ${n} of ${sp.length} specifics independent` : ", no specifics listed yet"}</div></div>
+              {r.date_met ? <Pill color="#3F7613" bg="#EDF7DF">Met {fmtDate(r.date_met)}</Pill> : <Pill color="#A2540A" bg="#FDEBD8">In training</Pill>}
+            </div>
+            {on && <div className="tpanel" onClick={e => e.stopPropagation()}>
+              <section>
+                <div className="row spread"><h3>Specifics taught to the parent</h3>
+                  <div className="row"><button className="btn sm" onClick={() => setEdit(form(r))}>Edit</button>
+                    <button className="btn sm danger" onClick={() => { if (window.confirm(`Delete "${r.objective}"?`)) act(async () => { await run(supabase.from("caregiver_trainings").delete().eq("id", r.id)); await state.reload(); }); }}>Delete</button></div></div>
+                {r.definition && <p className="small" style={{ margin: "8px 0 0" }}><span className="muted">Definition: </span>{r.definition}</p>}
+                {sp.length ? <ol className="cgl">{sp.map((x, j) => { const st = CG_STEPS[x.status] || CG_STEPS.todo; return (
+                  <li key={j}><span className="grow">{x.text}</span>
+                    <button className="cgs" style={{ color: st.color, background: st.bg }} disabled={busy} title="Tap to move to the next step" aria-label={`${x.text}: ${st.label}. Tap to change`} onClick={() => step(r, j)}>{st.label}</button></li>); })}</ol>
+                  : <p className="muted small">No specifics yet. Press Edit and list what the parent will be taught, one per line.</p>}
+                {sp.length > 0 && <p className="small muted" style={{ marginBottom: 0 }}>Tap a status to move it on: not yet taught, practising with help, does it independently. The objective is marked met when every specific is independent.</p>}
+                {r.note && <p className="small" style={{ marginBottom: 0 }}><span className="muted">Notes: </span>{r.note}</p>}
+              </section>
+            </div>}
+          </div>); })}</div> : <div className="muted">No caregiver training recorded yet.</div>}
       </>); }}</Loader>
       {edit && <Modal title={edit.id ? "Edit caregiver training" : "New caregiver training"} onClose={() => setEdit(null)}>
         <form onSubmit={save}>
           <Field label="Objective (fill in with the target)"><input required value={edit.objective} onChange={e => setEdit({ ...edit, objective: e.target.value })} /></Field>
           <Field label="Definition (must be objective)"><textarea value={edit.definition} onChange={e => setEdit({ ...edit, definition: e.target.value })} /></Field>
+          <Field label="Specifics to teach the parent, one per line"><textarea rows={5} value={edit.list} placeholder={"Wait 3 seconds before prompting\nGive the item right after the request\nDo not give the item when the child cries"} onChange={e => setEdit({ ...edit, list: e.target.value })} /></Field>
           <div className="grid2">
             <Field label="Date introduced"><input type="date" value={edit.date_introduced || ""} onChange={e => setEdit({ ...edit, date_introduced: e.target.value })} /></Field>
             <Field label="Date met"><input type="date" value={edit.date_met || ""} onChange={e => setEdit({ ...edit, date_met: e.target.value })} /></Field>

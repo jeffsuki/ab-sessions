@@ -111,7 +111,7 @@ try:
         assert db["sessions"][0]["status"] == "completed"
 
         # program detail with chart + records
-        page.locator(".tabs a", has_text="Program").click()
+        page.locator(".tabs a", has_text="Binder").click()
         # first view shows every target: In acquisition first, Mastered after; two filter boxes
         titles = page.locator(".list .item.prow b").all_inner_texts()
         assert titles[-1].strip().endswith("Manding verbal") and len(titles) == 8, titles
@@ -190,7 +190,7 @@ try:
         # databank picker: curricula on the left, grouped by subcategory, pick a whole group
         page.goto(page.url.split("#")[0] + "#/clients")
         page.locator(".person", has_text="Klien Uji").click()
-        page.locator(".tabs a", has_text="Program").click()
+        page.locator(".tabs a", has_text="Binder").click()
         page.get_by_role("button", name="Add from databank").click()
         expect(page.locator(".bank-cats button", has_text="Manding")).to_contain_text("2")
         expect(page.locator(".bank-h", has_text="Requesting actions")).to_be_visible()
@@ -288,7 +288,7 @@ try:
         page.set_viewport_size({"width": 1280, "height": 900})
         page.goto("http://localhost:5199/#/clients")
         page.locator(".person", has_text="Klien Baru").click()
-        page.locator(".tabs a", has_text="Program").click()
+        page.locator(".tabs a", has_text="Binder").click()
         page.get_by_role("button", name="Add target").click()
         page.get_by_label("Title").fill("Identify action")
         page.get_by_label("Data collection method").select_option("trial")
@@ -440,8 +440,18 @@ try:
         expect(page.get_by_text("Next training due by")).to_be_visible()      # admitted today: first one due in 2 weeks
         page.get_by_role("button", name="Add training").click()
         page.get_by_label("Objective (fill in with the target)").fill("Manding di rumah")
+        page.get_by_label("Specifics to teach the parent, one per line").fill("Tunggu 3 detik\nBeri benda setelah anak meminta")
         page.get_by_role("button", name="Save").click()
-        expect(page.locator("table.binder")).to_contain_text("Manding di rumah")
+        cg = page.locator(".list.cg .trow", has_text="Manding di rumah")
+        expect(cg).to_contain_text("0 of 2 specifics independent")          # objective row, already open after saving
+        expect(cg.locator(".cgl li")).to_have_count(2)
+        for _ in range(2): cg.get_by_role("button", name=re.compile("^Tunggu 3 detik")).click()      # taught, then independent
+        expect(cg).to_contain_text("1 of 2 specifics independent")
+        for _ in range(2): cg.get_by_role("button", name=re.compile("^Beri benda")).click()
+        expect(cg).to_contain_text("Met")                                    # every specific independent: objective met
+        page.wait_for_function("window.__db.caregiver_trainings.some(r => r.date_met && r.specifics.every(x => x.status === 'done'))")
+        cg.locator(".item.prow b").click()                                   # collapses
+        expect(cg.locator(".cgl")).to_have_count(0)
         expect(page.get_by_text("Next training due by")).to_be_visible()
         expect(page.locator(".subnav")).not_to_contain_text("Session schedule")
         # binder part 3: a maintenance check is three probes; a pass moves the target along the schedule

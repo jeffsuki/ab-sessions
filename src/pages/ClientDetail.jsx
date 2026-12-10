@@ -171,7 +171,7 @@ function Overview({ ctx }) {
                     {p.need <= 8 && <span className="steps" aria-hidden="true">{Array.from({ length: p.need }, (_, i) => <i key={i} className={i < p.done ? "y" : ""} />)}</span>}
                     <span className="small muted">{p.done} of {p.need} sessions</span></span>}
                 </div>);
-            })}</div> : <div className="muted">No programs running. Open Program to add targets or activate pending ones.</div>}
+            })}</div> : <div className="muted">No programs running. Open Binder to add targets or activate pending ones.</div>}
           </div>
           {due.length > 0 && <div className="card"><h2>Maintenance due</h2>
             <div className="small muted" style={{ marginBottom: 8 }}>This program is included in the next session automatically.</div>
@@ -192,7 +192,7 @@ function Overview({ ctx }) {
   );
 }
 
-const TABS = { overview: "Overview", assessment: "Assessment", program: "Program", sessions: "Sessions", reports: "Reports", profile: "Profile" };
+const TABS = { overview: "Overview", assessment: "Assessment", program: "Binder", sessions: "Sessions", reports: "Reports", profile: "Profile" };
 
 // The binder is part of Program now; old /binder links still land in the right place.
 export default function ClientDetail({ clientId, tab: rawTab, sub: rawSub, me }) {
@@ -233,8 +233,8 @@ export default function ClientDetail({ clientId, tab: rawTab, sub: rawSub, me })
           </div>
           {!d.openSession && !d.targets.some(t => t.kind !== "group" && t.status === "in_acquisition") && tab !== "program" && (
             <div className="info">{d.targets.length
-              ? <>No programs are being taught yet. Open <a onClick={() => go(`/clients/${clientId}/program`)}>Program</a> and mark In acquisition on the programs to include in the session.</>
-              : <>This client has no program yet. Open <a onClick={() => go(`/clients/${clientId}/program`)}>Program</a>, then take targets from the databank or create a new target. After that the session can start.</>}</div>)}
+              ? <>No programs are being taught yet. Open <a onClick={() => go(`/clients/${clientId}/program`)}>Binder</a> and mark In acquisition on the targets to include in the session.</>
+              : <>This client has no program yet. Open <a onClick={() => go(`/clients/${clientId}/program`)}>Binder</a>, then take targets from the databank or create a new target. After that the session can start.</>}</div>)}
           {error && <div className="err">{error}</div>}
           <div className="tabs">{Object.entries(TABS).map(([k, v]) => <a key={k} className={tab === k ? "on" : ""} onClick={() => go(`/clients/${clientId}/${k}`)}>{v}</a>)}</div>
           {tab === "overview" && <Overview ctx={ctx} />}
