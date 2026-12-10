@@ -138,6 +138,12 @@ try:
         page.get_by_role("button", name="Save record").click()
         page.wait_for_function("window.__db.session_entries.some(e => e.value === 6 && e.data.counts.Id === 6 && e.data.seq.length === 7)")
         expect(panel.locator("table.recs .rc.on", has_text="6")).to_be_visible()
+        # a mastered target can be switched by hand to [PROBE OUT] Mastered (no maintenance) and back
+        panel.get_by_role("button", name="[PROBE OUT] Mastered").click()
+        page.wait_for_function("window.__db.targets.find(t => t.title === 'Manding verbal').maintenance.probe_out === true")
+        expect(page.locator(".item.prow", has_text="Manding verbal").first).to_contain_text("[PROBE OUT] Mastered")
+        page.locator(".tpanel").get_by_role("button", name="Mastered (with maintenance)").click()
+        page.wait_for_function("window.__db.targets.find(t => t.title === 'Manding verbal').maintenance.enabled === true")
         page.locator(".item", has_text="Manding verbal").locator("b").first.click()   # click again to close
         expect(page.locator(".tpanel")).to_have_count(0)
 

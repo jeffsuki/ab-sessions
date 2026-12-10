@@ -3,7 +3,7 @@ import { useState } from "react";
 import { supabase, run } from "../supabase.js";
 import { useLoad, Loader, Modal, Field, StatusPill, Pill, Shape, go, useAction } from "../lib/ui.jsx";
 import { METHODS, STATUSES, goalText, metric, todayStr, fmtDate, maintenanceLabel, recordColumns, recordCounts, dataFromCounts,
-  promptFill, statusPatchFor, isProbeOut } from "../lib/logic.js";
+  promptFill, statusPatchFor, statusPatch, isProbeOut } from "../lib/logic.js";
 import { loadHistory } from "../lib/data.js";
 import { chartSvg, targetChart } from "../lib/chart.js";
 import TargetEditor from "./TargetEditor.jsx";
@@ -103,6 +103,10 @@ export default function TargetPanel({ target, ctx, passed, plan }) {
         <div className="row" style={{ marginTop: 10 }}>
           <span className="small muted">Change status:</span>
           {Object.keys(STATUSES).filter(s => s !== target.status).map(s => <button key={s} className="btn sm" onClick={() => setStatus(s)}>{s === "mastered" && passed ? "[PROBE OUT] Mastered" : STATUSES[s].label}</button>)}
+          {/* a mastered target can be switched by hand between the two kinds of mastered */}
+          {target.status === "mastered" && (isProbeOut(target)
+            ? <button className="btn sm" onClick={() => act(async () => { await run(supabase.from("targets").update({ maintenance: statusPatch("in_acquisition", "mastered", todayStr()).maintenance }).eq("id", target.id)); await ctx.reload(); })}>Mastered (with maintenance)</button>
+            : <button className="btn sm" onClick={() => act(async () => { await run(supabase.from("targets").update({ maintenance: { enabled: false, probe_out: true } }).eq("id", target.id)); await ctx.reload(); })}>[PROBE OUT] Mastered</button>)}
         </div>
       </section>
 
